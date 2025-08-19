@@ -1,0 +1,128 @@
+apiVersion: tekton.dev/v1beta1
+kind: Pipeline
+metadata:
+  name: hbe-charge-pipeline
+  namespace: cicd
+spec:
+  params:
+    - name: branch
+      type: string
+      description: Git branch to checkout
+      default: main
+    - name: repo-url
+      type: string
+      description: Git repository url
+      default: http://10.255.5.150/cloud-platform/hbe-charge.git
+    - name: commit-id
+      type: string
+      description: The commit id
+      default: ""
+    - name: commit-author
+      type: string
+      description: The commit author
+      default: ""
+    - name: commit-message
+      type: string
+      description: The commit message
+      default: ""
+    - name: project-name
+      type: string
+      description: The project name
+      default: "hbe-charge"
+    - name: apps-to-build
+      type: string
+      description: Comma-separated list of apps to build
+      default: "backend"
+    - name: target-branch
+      type: string
+      description: Target branch for deployment
+      default: "main"
+    - name: build-user
+      type: string
+      description: User who triggered the build
+      default: "tekton"
+    - name: duration
+      type: string
+      description: Build duration
+      default: "0s"
+    - name: status
+      type: string
+      description: Build status
+      default: "success"
+    - name: webhook-url
+      type: string
+      description: DingTalk webhook URL
+    - name: secret-token
+      type: string
+      description: DingTalk webhook secret token (optional)
+      default: ""
+  workspaces:
+    - name: shared-workspace
+  tasks:
+    - name: pull-and-detect
+      taskRef:
+        name: pull-and-detect
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+      params:
+        - name: branch
+          value: $(params.branch)
+        - name: url
+          value: $(params.repo-url)
+    
+    - name: build-apps
+      taskRef:
+        name: build-apps
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+      params:
+        - name: apps-to-build
+          value: $(tasks.pull-and-detect.results.apps-to-build)
+      runAfter:
+        - pull-and-detect
+    
+    - name: deploy-apps
+      taskRef:
+        name: deploy-apps
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+      params:
+        - name: apps-to-build
+          value: $(tasks.pull-and-detect.results.apps-to-build)
+        - name: target-branch
+          value: $(params.target-branch)
+        - name: project-name
+          value: $(tasks.pull-and-detect.results.project-name)
+      runAfter:
+        - build-apps
+    
+  finally:
+    - name: dingtalk-notify
+      taskRef:
+        name: dingtalk-notify
+      params:
+        - name: status
+          value: $(tasks.status)
+        - name: project-name
+          value: $(tasks.pull-and-detect.results.project-name)
+        - name: job-name
+          value: $(tasks.pull-and-detect.results.project-name)
+        - name: apps-to-build
+          value: $(tasks.pull-and-detect.results.apps-to-build)
+        - name: commit-id
+          value: $(params.commit-id)
+        - name: commit-message
+          value: $(params.commit-message)
+        - name: commit-author
+          value: $(params.commit-author)
+        - name: duration
+          value: $(params.duration)
+        - name: build-user
+          value: $(params.build-user)
+        - name: webhook-url
+          value: $(params.webhook-url)
+        - name: secret-token
+          value: $(params.secret-token)

@@ -1,0 +1,106 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: pull-and-detect
+  namespace: cicd
+spec:
+  params:
+    - name: branch
+      type: string
+      description: The git branch to checkout
+    - name: url
+      type: string
+      description: The git repository url
+  workspaces:
+    - name: source
+  results:
+    - name: project-name
+      description: The project name extracted from git url
+    - name: apps-to-build
+      description: Comma-separated list of apps that need to be built
+  steps:
+    - name: pull-code-and-detect-modules
+      image: alpine/git
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: GIT_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: gitlab-pull-secret
+              key: username
+        - name: GIT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: gitlab-pull-secret
+              key: password
+      script: |
+        #!/bin/sh
+        set -e
+        
+        # Pull code
+        git init
+        git config --global credential.helper store
+        echo "https://$GIT_USERNAME:$GIT_PASSWORD@$(echo $(params.url) | cut -d'/' -f3)" > ~/.git-credentials
+        git remote add origin $(params.url)
+        git fetch --depth=1 origin $(params.branch)
+        git checkout FETCH_HEAD
+        
+        PROJECT_NAME=$(echo $(params.url) | awk -F'/' '{print $NF}' | sed 's/\..*//')
+        echo -n "$PROJECT_NAME" > $(results.project-name.path)
+        echo "Project name: $PROJECT_NAME"
+        
+        # Detect changed modules
+        # 获取当前提交修改的所有文件
+        echo "Getting changed files..."
+        git diff --name-only HEAD~1 > /tmp/changed-files.txt || echo "app/backend/main.go" > /tmp/changed-files.txt
+        
+        # 用Set存储被修改的模块，防止重复
+        BACKEND=0
+        CSMS16=0
+        CSMS201=0
+        FRONTEND=0
+        JOBS=0
+        
+        # 遍历所有修改的文件，确定它们属于哪些模块
+        while IFS= read -r file; do
+          if [[ $file == app/backend/* ]]; then
+            BACKEND=1
+          elif [[ $file == app/csms1.6/* ]]; then
+            CSMS16=1
+          elif [[ $file == app/csms2.0.1/* ]]; then
+            CSMS201=1
+          elif [[ $file == app/frontend/* ]]; then
+            FRONTEND=1
+          elif [[ $file == app/jobs/* ]]; then
+            JOBS=1
+          fi
+        done < /tmp/changed-files.txt
+        
+        # 构建模块列表
+        MODULES=""
+        if [ $BACKEND -eq 1 ]; then
+          MODULES="${MODULES}backend,"
+        fi
+        if [ $CSMS16 -eq 1 ]; then
+          MODULES="${MODULES}csms1.6,"
+        fi
+        if [ $CSMS201 -eq 1 ]; then
+          MODULES="${MODULES}csms2.0.1,"
+        fi
+        if [ $FRONTEND -eq 1 ]; then
+          MODULES="${MODULES}frontend,"
+        fi
+        if [ $JOBS -eq 1 ]; then
+          MODULES="${MODULES}jobs,"
+        fi
+        
+        # 删除末尾的逗号
+        MODULES=${MODULES%,}
+        
+        if [ -z "$MODULES" ]; then
+          echo "Error: No modules detected for building"
+          exit 1
+        else
+          echo -n "$MODULES" > $(results.apps-to-build.path)
+          echo "Modules to build: $MODULES"
+        fi

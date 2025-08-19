@@ -1,0 +1,19 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerBinding
+metadata:
+  name: hbe-charge-binding
+  namespace: cicd
+spec:
+  params:
+    - name: git-revision
+      value: $(body.head_commit.id)
+    - name: git-branch
+      value: $(body.ref)
+    - name: git-repo-url
+      value: $(body.repository.url)
+    - name: commit-author
+      value: $(body.head_commit.author.name)
+    - name: commit-message
+      value: $(body.head_commit.message)
+    - name: commit-id
+      value: $(body.head_commit.id)

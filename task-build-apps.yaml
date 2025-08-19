@@ -1,0 +1,44 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: build-apps
+  namespace: cicd
+spec:
+  params:
+    - name: apps-to-build
+      type: string
+      description: Comma-separated list of apps to build
+  workspaces:
+    - name: source
+  results:
+    - name: build-output
+      description: Build output status
+  steps:
+    - name: build-modules
+      image: golang:1.23
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: GOPROXY
+          value: https://goproxy.cn,direct
+      script: |
+        #!/bin/sh
+        set -e
+        
+        APPS=$(params.apps-to-build)
+        echo "Apps to build: $APPS"
+        
+        # 将逗号分隔的模块列表转换为数组
+        IFS=',' read -ra APP_ARRAY <<< "$APPS"
+        
+        # 遍历每个需要构建的模块
+        for app in "${APP_ARRAY[@]}"; do
+          echo "Building module: $app"
+          
+          cd app/$app
+          go build -o main main.go
+          mkdir -p /var/jenkins_home/$app
+          cp main /var/jenkins_home/$app/
+          cd ../..
+        done
+        
+        echo -n "Build successful" > $(results.build-output.path)

@@ -1,0 +1,140 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: dingtalk-notify
+  namespace: cicd
+spec:
+  params:
+    - name: status
+      type: string
+      description: Build status (Succeeded, Failed, Cancelled)
+    - name: project-name
+      type: string
+      description: Project name
+    - name: job-name
+      type: string
+      description: Job name
+    - name: apps-to-build
+      type: string
+      description: Apps that were built
+    - name: commit-id
+      type: string
+      description: Short commit ID
+    - name: commit-message
+      type: string
+      description: Commit message
+    - name: commit-author
+      type: string
+      description: Commit author
+    - name: duration
+      type: string
+      description: Build duration
+    - name: build-user
+      type: string
+      description: User who triggered the build
+  steps:
+    - name: send-notification
+      image: curlimages/curl
+      env:
+        - name: WEBHOOK_URL
+          valueFrom:
+            secretKeyRef:
+              name: dingtalk-webhook-secret
+              key: webhook-url
+        - name: SECRET_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: dingtalk-webhook-secret
+              key: secret-token
+      script: |
+        #!/bin/sh
+        set -e
+        
+        STATUS=$(params.status)
+        PROJECT_NAME=$(params.project-name)
+        JOB_NAME=$(params.job-name)
+        APPS_TO_BUILD=$(params.apps-to-build)
+        COMMIT_ID=$(params.commit-id)
+        COMMIT_MESSAGE=$(params.commit-message)
+        COMMIT_AUTHOR=$(params.commit-author)
+        DURATION=$(params.duration)
+        BUILD_USER=$(params.build-user)
+        WEBHOOK_URL=${WEBHOOK_URL}
+        SECRET_TOKEN=${SECRET_TOKEN:-""}
+        
+        # 获取提交者的手机号（在实际实现中，这应该从某种配置中获取）
+        case $COMMIT_AUTHOR in
+          "lins")
+            PHONE_NUMBER="13612373427"
+            ;;
+          "dlcios")
+            PHONE_NUMBER="13048932770"
+            ;;
+          "wangwu")
+            PHONE_NUMBER="13700137000"
+            ;;
+          "linwen")
+            PHONE_NUMBER="18888888888"
+            ;;
+          *)
+            PHONE_NUMBER=""
+            ;;
+        esac
+        
+        # 根据状态设置标题和内容
+        case $STATUS in
+          "Succeeded")
+            TITLE="构建成功通知"
+            STATUS_TEXT="构建成功"
+            ;;
+          "Failed")
+            TITLE="构建失败通知"
+            STATUS_TEXT="构建失败"
+            ;;
+          "Cancelled")
+            TITLE="构建取消通知"
+            STATUS_TEXT="构建取消"
+            ;;
+          *)
+            TITLE="构建通知"
+            STATUS_TEXT="构建状态: $STATUS"
+            ;;
+        esac
+        
+        TIMESTAMP=$(date +"%Y-%m-%d %H:%M:%S")
+        
+        # 构建钉钉消息内容
+        MESSAGE="### $STATUS_TEXT\n\n- **项目名称**：$PROJECT_NAME\n- **任务名称**：$JOB_NAME\n- **构建服务**：$APPS_TO_BUILD\n- **任务状态**：$STATUS_TEXT\n- **任务持续时间**：$DURATION\n- **Commit ID**：$COMMIT_ID\n- **Commit 信息**：$COMMIT_MESSAGE\n- **修改人**：$COMMIT_AUTHOR\n\n> 构建时间：$TIMESTAMP\n> 构建人：$BUILD_USER\n\n**操作建议**："
+        
+        # 添加特定状态的操作建议
+        case $STATUS in
+          "Succeeded")
+            MESSAGE="$MESSAGE\n- 可到对应项目分支的环境测试验证功能。（/data/backup/hbe-charge/服务名称）此路径备份此前三个版本的编译文件，可按时间戳区分"
+            ;;
+          "Failed")
+            MESSAGE="$MESSAGE\n- 请联系林文进行排查"
+            ;;
+          "Cancelled")
+            MESSAGE="$MESSAGE\n- 请确认是否是人为中止或交互式中止（生产环境上线前期部署阶段需交互式确认）"
+            ;;
+          *)
+            MESSAGE="$MESSAGE\n- 未知状态，请联系系统管理员"
+            ;;
+        esac
+        
+        # 构建JSON数据
+        JSON_DATA="{\"msgtype\": \"markdown\", \"markdown\": {\"title\": \"$TITLE\", \"text\": \"$MESSAGE\"}"
+        
+        # 添加@功能
+        if [ -n "$PHONE_NUMBER" ]; then
+          JSON_DATA="$JSON_DATA, \"at\": {\"atMobiles\": [\"$PHONE_NUMBER\"], \"isAtAll\": false}"
+        fi
+        
+        JSON_DATA="$JSON_DATA}"
+        
+        # 计算签名并发送请求
+        TIMESTAMP_MS=$(date +%s%3N)
+        SIGN_STRING="$TIMESTAMP_MS\n$SECRET_TOKEN"
+        SIGNATURE=$(echo -n "$SIGN_STRING" | openssl dgst -sha256 -hmac "$SECRET_TOKEN" -binary | base64 | sed 's/+/%2B/g' | sed 's/\//%2F/g' | sed 's/=/%3D/g')
+        WEBHOOK_URL_WITH_SIGN="$WEBHOOK_URL&timestamp=$TIMESTAMP_MS&sign=$SIGNATURE"
+        curl -X POST -H "Content-Type: application/json" -d "$JSON_DATA" "$WEBHOOK_URL_WITH_SIGN"

@@ -1,0 +1,39 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: EventListener
+metadata:
+  name: trigger-rd-pipeline-eventlistener
+  namespace: cicd
+spec:
+  serviceAccountName: tekton-triggers-gitlab-sa
+  triggers:
+    - name: gitlab-push-events-trigger
+      interceptors:
+        - name: "verify-gitlab-payload"
+          ref:
+            name: "gitlab"
+            kind: ClusterInterceptor
+          params:
+            - name: secretRef
+              value:
+                secretName: "gitlab-secret"
+                secretKey: "secretToken"
+            - name: eventTypes
+              value:
+                - "Push Hook"
+        - name: "filter-project-and-branch"
+          ref:
+            name: "cel"
+            kind: ClusterInterceptor
+          params:
+            - name: filter
+              value: |
+                (body.project.name == "my-project") &&
+                (
+                  body.ref == "refs/heads/dev" ||
+                  body.ref == "refs/heads/release" ||
+                  body.ref == "refs/heads/main"
+                )
+      bindings:
+        - ref: hbe-charge-binding
+      template:
+        ref: hbe-charge-template

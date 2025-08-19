@@ -1,0 +1,131 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: deploy-apps
+  namespace: cicd
+spec:
+  params:
+    - name: apps-to-build
+      type: string
+      description: Comma-separated list of apps to deploy
+    - name: target-branch
+      type: string
+      description: Target branch for deployment (dev/main/release)
+    - name: project-name
+      type: string
+      description: Project name
+  workspaces:
+    - name: source
+  steps:
+    - name: deploy-modules
+      image: docker.io/appleboy/drone-ssh:1.7
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: DEV_SSH_KEY
+          valueFrom:
+            secretKeyRef:
+              name: deployment-ssh-keys
+              key: dev-ssh-key
+        - name: MAIN_SSH_KEY
+          valueFrom:
+            secretKeyRef:
+              name: deployment-ssh-keys
+              key: main-ssh-key
+        - name: RELEASE_SSH_KEY
+          valueFrom:
+            secretKeyRef:
+              name: deployment-ssh-keys
+              key: release-ssh-key
+      script: |
+        #!/bin/sh
+        set -e
+        
+        # 安装必要的工具
+        apk add --no-cache openssh-client curl
+        
+        APPS=$(params.apps-to-build)
+        TARGET_BRANCH=$(params.target-branch)
+        PROJECT_NAME=$(params.project-name)
+        
+        # 根据分支设置部署配置
+        case $TARGET_BRANCH in
+          "dev")
+            HOST="192.168.30.111"
+            SSH_KEY="${DEV_SSH_KEY}"
+            REMOTE_BASE_PATH="/usr/local/www/go/hbe-charge"
+            ;;
+          "main")
+            HOST="192.168.30.111"
+            SSH_KEY="${MAIN_SSH_KEY}"
+            REMOTE_BASE_PATH="/usr/local/www/go/src/hbe-charge"
+            ;;
+          "release")
+            HOST="192.168.30.111"
+            SSH_KEY="${RELEASE_SSH_KEY}"
+            REMOTE_BASE_PATH="/usr/local/www/go/src/hbe-charge"
+            ;;
+          *)
+            echo "Error: No deployment configuration for branch $TARGET_BRANCH"
+            exit 1
+            ;;
+        esac
+        
+        echo "Deploying to host: $HOST"
+        
+        # 将逗号分隔的模块列表转换为数组
+        IFS=',' read -ra APP_ARRAY <<< "$APPS"
+        
+        # 创建临时SSH密钥文件
+        SSH_KEY_FILE="/tmp/id_rsa"
+        echo "$SSH_KEY" > "$SSH_KEY_FILE"
+        chmod 600 "$SSH_KEY_FILE"
+        
+        # 设置SSH配置
+        SSH_OPTS="-o StrictHostKeyChecking=no -i $SSH_KEY_FILE"
+        
+        # 遍历每个需要部署的模块
+        for app in "${APP_ARRAY[@]}"; do
+          echo "Deploying module: $app"
+          
+          REMOTE_PATH="$REMOTE_BASE_PATH/app/$app"
+          
+          # 备份旧版本文件
+          ssh $SSH_OPTS root@$HOST '
+            BASE_NAME="hbe-charge"
+            DEPLOY_PATH="'${REMOTE_PATH}'"
+            FILE_PATH="$DEPLOY_PATH/main"
+            echo "备份旧版本文件..."
+            if [ -f "$FILE_PATH" ]; then
+              mkdir -p /data/backup/hbe-charge/'${app}'
+              TIMESTAMP=$(date +%Y%m%d%H%M%S)
+              BACKUP_FILE="/data/backup/hbe-charge/'${app}'/$BASE_NAME-$TIMESTAMP"
+              cp "$FILE_PATH" "$BACKUP_FILE"
+              echo "已备份旧文件到: $BACKUP_FILE"
+              ls -t /data/backup/hbe-charge/'${app}'/$BASE_NAME-* 2>/dev/null | tail -n +4 | xargs -r rm -f
+              echo "已清理多余备份文件"
+            else
+              echo "未找到旧版本文件"
+            fi
+          '
+          
+          # 部署新程序并重启服务
+          echo "开始部署模块: $app..."
+          
+          # 先停止服务
+          ssh $SSH_OPTS root@$HOST "
+            echo '停止旧服务...'
+            systemctl stop hbecharge_$app || echo '服务未运行或无法停止'
+          "
+          
+          # 再复制文件
+          scp -i $SSH_KEY_FILE /var/jenkins_home/$app/main root@$HOST:$REMOTE_PATH/
+          
+          # 最后启动服务
+          ssh $SSH_OPTS root@$HOST "
+            echo '启动新程序...'
+            systemctl start hbecharge_$app
+          "
+        done
+        
+        # 清理临时SSH密钥文件
+        rm -f "$SSH_KEY_FILE"
