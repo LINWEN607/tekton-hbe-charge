@@ -12,11 +12,9 @@ metadata:
     tekton.dev/platforms: "linux/amd64"
 spec:
   description: >-
-    The following task can be used to execute commands on remote machine.
+    The following task can be used to execute commands on remote machine including
+    service control, backup management and deployment operations.
 
-    The following task takes host and required credentials as input along
-    with the script and execute them on respective host machine and
-    produce the output.
   workspaces:
     - name: credentials
       description: >-
@@ -40,6 +38,56 @@ spec:
       type: string
       description: include more ciphers with use_insecure_cipher
       default: "false"
+    - name: OPERATION
+      type: string
+      description: >
+        Type of operation to perform. Options:
+        - deploy: Full deployment process including backup, stop, deploy, start
+        - backup-only: Only backup existing files
+        - stop-service: Stop application service
+        - start-service: Start application service
+        - custom-script: Execute custom script provided in SSH_SCRIPT
+      default: "custom-script"
+    - name: APP_NAME
+      type: string
+      description: Application name for service control
+      default: ""
+    - name: REMOTE_PATH
+      type: string
+      description: Remote path for deployment
+      default: ""
+    - name: BACKUP_PATH
+      type: string
+      description: Backup path on remote server
+      default: "/data/backup"
+    - name: FILE_SIZE
+      type: string
+      description: Size of the binary file
+      default: ""
+    - name: FILE_HASH
+      type: string
+      description: Hash of the binary file
+      default: ""
+    - name: GIT_COMMIT
+      type: string
+      description: Git commit ID
+      default: ""
+    - name: GIT_BRANCH
+      type: string
+      description: Git branch name
+      default: ""
+    - name: PROJECT_NAME
+      type: string
+      description: Project name
+      default: ""
+    - name: BUILD_TIME
+      type: string
+      description: Build timestamp
+      default: ""
+    - name: COMMIT_MESSAGE
+      type: string
+      description: Git commit message
+      default: ""
   steps:
     - name: ssh
       image: docker.io/appleboy/drone-ssh:1.6.1@sha256:8252f5232316d832e14f259ed7b217d8d5f620d4668419d88ed47e1a48c0896a #tag: 1.6.1
@@ -55,4 +103,166 @@ spec:
         [[ -f ./ciphers ]] && cmd="$cmd --ciphers $(cat ./ciphers)"
         [[ $(params.USE_INSECURE_CIPHER) == "true" ]] && cmd="$cmd --useInsecureCipher true"
 
-        drone-ssh -H $(params.HOST) -p $(params.PORT) -u $(params.USERNAME) -s "$script" $cmd
+        # Execute different operations based on OPERATION parameter
+        case "$(params.OPERATION)" in
+          "deploy")
+            # Full deployment operation
+            cat << 'EOF' > /tmp/deploy-script.sh
+            #!/bin/bash
+            set -e
+            
+            APP_NAME="$(params.APP_NAME)"
+            REMOTE_PATH="$(params.REMOTE_PATH)"
+            BACKUP_PATH="$(params.BACKUP_PATH)"
+            FILE_SIZE="$(params.FILE_SIZE)"
+            FILE_HASH="$(params.FILE_HASH)"
+            GIT_COMMIT="$(params.GIT_COMMIT)"
+            GIT_BRANCH="$(params.GIT_BRANCH)"
+            PROJECT_NAME="$(params.PROJECT_NAME)"
+            BUILD_TIME="$(params.BUILD_TIME)"
+            COMMIT_MESSAGE="$(params.COMMIT_MESSAGE)"
+            
+            # Backup old version
+            echo "Backing up old version..."
+            if [ -n "$APP_NAME" ] && [ -n "$REMOTE_PATH" ]; then
+              BASE_NAME="hbe-charge"
+              DEPLOY_PATH="$REMOTE_PATH"
+              FILE_PATH="$DEPLOY_PATH/main"
+              
+              if [ -f "$FILE_PATH" ]; then
+                mkdir -p $BACKUP_PATH/hbe-charge/$APP_NAME
+                TIMESTAMP=$(date +%Y%m%d%H%M%S)
+                BACKUP_FILE="$BACKUP_PATH/hbe-charge/$APP_NAME/$BASE_NAME-$TIMESTAMP"
+                cp "$FILE_PATH" "$BACKUP_FILE"
+                echo "Backed up old file to: $BACKUP_FILE"
+                ls -t $BACKUP_PATH/hbe-charge/$APP_NAME/$BASE_NAME-* 2>/dev/null | tail -n +4 | xargs -r rm -f
+                echo "Cleaned up old backup files"
+              else
+                echo "No existing file found to backup"
+              fi
+            fi
+            
+            # Stop service
+            echo "Stopping service..."
+            if [ -n "$APP_NAME" ]; then
+              systemctl stop hbecharge_$APP_NAME || echo "Service stop failed or service not running"
+            fi
+            
+            # Start service will be done in a separate step
+            echo "Deployment operations completed. Service will be started in the next step."
+            EOF
+            
+            chmod +x /tmp/deploy-script.sh
+            drone-ssh -H $(params.HOST) -p $(params.PORT) -u $(params.USERNAME) -s "/tmp/deploy-script.sh" $cmd
+            ;;
+            
+          "start-service")
+            # Start application service operation
+            cat << 'EOF' > /tmp/start-service-script.sh
+            #!/bin/bash
+            set -e
+            
+            APP_NAME="$(params.APP_NAME)"
+            REMOTE_PATH="$(params.REMOTE_PATH)"
+            BACKUP_PATH="$(params.BACKUP_PATH)"
+            FILE_SIZE="$(params.FILE_SIZE)"
+            FILE_HASH="$(params.FILE_HASH)"
+            GIT_COMMIT="$(params.GIT_COMMIT)"
+            GIT_BRANCH="$(params.GIT_BRANCH)"
+            PROJECT_NAME="$(params.PROJECT_NAME)"
+            BUILD_TIME="$(params.BUILD_TIME)"
+            COMMIT_MESSAGE="$(params.COMMIT_MESSAGE)"
+            
+            # Start service
+            echo "Starting service..."
+            if [ -n "$APP_NAME" ]; then
+              systemctl start hbecharge_$APP_NAME
+            fi
+            
+            # Create or update meta file
+            if [ -n "$APP_NAME" ] && [ -n "$REMOTE_PATH" ]; then
+              cat << METADATA_EOF > /tmp/meta.log
+            # 构建元数据信息
+            软件版本号: $APP_NAME_${BUILD_TIME// /_}
+            发布日期和时间: $BUILD_TIME
+            归属的项目: $PROJECT_NAME
+            代码仓库: Not provided
+            分支: $GIT_BRANCH
+            对应 revision: $GIT_COMMIT
+            二进制文件大小: $FILE_SIZE bytes
+            二进制文件 hash(sha256): $FILE_HASH
+            主要修改描述: $COMMIT_MESSAGE
+            
+            构建时间: $(date +"%Y-%m-%d %H:%M:%S")
+            构建状态: SUCCESS
+            METADATA_EOF
+              
+              # Append meta file to remote path
+              cat /tmp/meta.log | ssh -o StrictHostKeyChecking=no -i ./privatekey $(params.USERNAME)@$(params.HOST) "cat >> $REMOTE_PATH/meta.log"
+              echo "Meta file updated"
+            fi
+            EOF
+            
+            chmod +x /tmp/start-service-script.sh
+            drone-ssh -H $(params.HOST) -p $(params.PORT) -u $(params.USERNAME) -s "/tmp/start-service-script.sh" $cmd
+            ;;
+            
+          "backup-only")
+            # Backup operation only
+            cat << 'EOF' > /tmp/backup-script.sh
+            #!/bin/bash
+            set -e
+            
+            APP_NAME="$(params.APP_NAME)"
+            REMOTE_PATH="$(params.REMOTE_PATH)"
+            BACKUP_PATH="$(params.BACKUP_PATH)"
+            
+            if [ -n "$APP_NAME" ] && [ -n "$REMOTE_PATH" ]; then
+              BASE_NAME="hbe-charge"
+              DEPLOY_PATH="$REMOTE_PATH"
+              FILE_PATH="$DEPLOY_PATH/main"
+              
+              echo "Backing up files..."
+              if [ -f "$FILE_PATH" ]; then
+                mkdir -p $BACKUP_PATH/hbe-charge/$APP_NAME
+                TIMESTAMP=$(date +%Y%m%d%H%M%S)
+                BACKUP_FILE="$BACKUP_PATH/hbe-charge/$APP_NAME/$BASE_NAME-$TIMESTAMP"
+                cp "$FILE_PATH" "$BACKUP_FILE"
+                echo "Backed up file to: $BACKUP_FILE"
+                ls -t $BACKUP_PATH/hbe-charge/$APP_NAME/$BASE_NAME-* 2>/dev/null | tail -n +4 | xargs -r rm -f
+                echo "Cleaned up old backup files"
+              else
+                echo "No existing file found to backup"
+              fi
+            else
+              echo "APP_NAME or REMOTE_PATH not provided for backup"
+            fi
+            EOF
+            
+            chmod +x /tmp/backup-script.sh
+            drone-ssh -H $(params.HOST) -p $(params.PORT) -u $(params.USERNAME) -s "/tmp/backup-script.sh" $cmd
+            ;;
+            
+          "stop-service")
+            # Stop service operation
+            cat << 'EOF' > /tmp/stop-service-script.sh
+            #!/bin/bash
+            set -e
+            
+            APP_NAME="$(params.APP_NAME)"
+            
+            echo "Stopping service..."
+            if [ -n "$APP_NAME" ]; then
+              systemctl stop hbecharge_$APP_NAME || echo "Service stop failed or service not running"
+            fi
+            EOF
+            
+            chmod +x /tmp/stop-service-script.sh
+            drone-ssh -H $(params.HOST) -p $(params.PORT) -u $(params.USERNAME) -s "/tmp/stop-service-script.sh" $cmd
+            ;;
+            
+          *)
+            # Execute custom script
+            drone-ssh -H $(params.HOST) -p $(params.PORT) -u $(params.USERNAME) -s "$script" $cmd
+            ;;
+        esac
