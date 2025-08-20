@@ -90,7 +90,7 @@ spec:
       default: ""
   steps:
     - name: ssh
-      image: docker.io/appleboy/drone-ssh:1.6.1@sha256:8252f5232316d832e14f259ed7b217d8d5f620d4668419d88ed47e1a48c0896a #tag: 1.6.1
+      image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/ghcr.io/appleboy/drone-ssh:1.7.7
       workingDir: $(workspaces.credentials.path)
       script: |
         export script="$(params.SSH_SCRIPT)"
@@ -101,7 +101,7 @@ spec:
         [[ -f ./fingerprint ]] && cmd="$cmd --fingerprint $(cat ./fingerprint)"
         [[ -f ./ciphers ]] && cmd="$cmd --ciphers $(cat ./ciphers)"
         [[ $(params.USE_INSECURE_CIPHER) == "true" ]] && cmd="$cmd --useInsecureCipher true"
-        
+
         # Execute different operations based on OPERATION parameter
         case "$(params.OPERATION)" in
           "deploy")

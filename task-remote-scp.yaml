@@ -55,19 +55,19 @@ spec:
       default: "hbe-charge"
   steps:
     - name: put
-      image: docker.io/appleboy/drone-scp:1.6.14@sha256:0e0597678b948b0aa09888c66ac75af904cce81baf6af955208527d259c61818
+      image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/appleboy/drone-scp:1.6.14
       script: |
         #!/bin/sh
         set -e
-        
+
         cd "$(workspaces.storage.path)" || exit
-        
+
         # Perform backup if enabled
         if [ "$(params.ENABLE_BACKUP)" = "true" ] && [ -n "$(params.APP_NAME)" ]; then
           echo "Setting up backup functionality..."
           # We'll use SSH to perform backup operations on remote server
           # This requires additional SSH steps, handled in remote-ssh-commands task
         fi
-        
+
         # Transfer files using drone-scp
         drone-scp --host "$(params.HOST)" --port "$(params.PORT)" --username "$(params.USERNAME)" --key-path "$(workspaces.credentials.path)/id_rsa" --target "$(params.TO_PATH)" --source "$(params.LOCAL_PATH)"
