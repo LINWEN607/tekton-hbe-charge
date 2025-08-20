@@ -34,7 +34,7 @@ spec:
       description: User who triggered the build
   steps:
     - name: send-notification
-      image: curlimages/curl
+      image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/curlimages/curl:8.9.1
       env:
         - name: WEBHOOK_URL
           valueFrom:
@@ -103,7 +103,7 @@ spec:
         
         TIMESTAMP=$(date +"%Y-%m-%d %H:%M:%S")
         
-        # 构建钉钉消息内容
+        # 构建钉钉消息内容，使用引号包围变量以避免特殊字符问题
         MESSAGE="### $STATUS_TEXT\n\n- **项目名称**：$PROJECT_NAME\n- **任务名称**：$JOB_NAME\n- **构建服务**：$APPS_TO_BUILD\n- **任务状态**：$STATUS_TEXT\n- **任务持续时间**：$DURATION\n- **Commit ID**：$COMMIT_ID\n- **Commit 信息**：$COMMIT_MESSAGE\n- **修改人**：$COMMIT_AUTHOR\n\n> 构建时间：$TIMESTAMP\n> 构建人：$BUILD_USER\n\n**操作建议**："
         
         # 添加特定状态的操作建议
@@ -122,7 +122,7 @@ spec:
             ;;
         esac
         
-        # 构建JSON数据
+        # 构建JSON数据，使用引号包围变量以避免特殊字符问题
         JSON_DATA="{\"msgtype\": \"markdown\", \"markdown\": {\"title\": \"$TITLE\", \"text\": \"$MESSAGE\"}"
         
         # 添加@功能

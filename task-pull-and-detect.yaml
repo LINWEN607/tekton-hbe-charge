@@ -20,7 +20,7 @@ spec:
       description: Comma-separated list of apps that need to be built
   steps:
     - name: pull-code-and-detect-modules
-      image: alpine/git
+      image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/alpine/git:v2.49.0
       workingDir: $(workspaces.source.path)
       env:
         - name: GIT_USERNAME
@@ -40,19 +40,33 @@ spec:
         # Pull code
         git init
         git config --global credential.helper store
-        echo "https://$GIT_USERNAME:$GIT_PASSWORD@$(echo $(params.url) | cut -d'/' -f3)" > ~/.git-credentials
-        git remote add origin $(params.url)
-        git fetch --depth=1 origin $(params.branch)
+        REPO_HOST=$(echo $(params.url) | sed -e 's|https\?://||' -e 's|/.*||')
+        echo "http://$GIT_USERNAME:$GIT_PASSWORD@$REPO_HOST" > ~/.git-credentials
+        
+        # Check if remote origin already exists
+        if git remote get-url origin > /dev/null 2>&1; then
+          echo "Remote origin already exists, updating URL"
+          git remote set-url origin $(params.url)
+        else
+          echo "Adding remote origin"
+          git remote add origin $(params.url)
+        fi
+        
+        # 使用完整克隆而不是浅克隆，确保可以访问完整的Git历史记录
+        git fetch origin $(params.branch)
         git checkout FETCH_HEAD
         
         PROJECT_NAME=$(echo $(params.url) | awk -F'/' '{print $NF}' | sed 's/\..*//')
         echo -n "$PROJECT_NAME" > $(results.project-name.path)
         echo "Project name: $PROJECT_NAME"
         
-        # Detect changed modules
+        # Detect changed modules - 使用与Jenkinsfile完全一致的逻辑
         # 获取当前提交修改的所有文件
         echo "Getting changed files..."
-        git diff --name-only HEAD~1 > /tmp/changed-files.txt || echo "app/backend/main.go" > /tmp/changed-files.txt
+        git diff --name-only HEAD~1 > /tmp/changed-files.txt
+        
+        echo "Changed files:"
+        cat /tmp/changed-files.txt
         
         # 用Set存储被修改的模块，防止重复
         BACKEND=0
@@ -63,18 +77,30 @@ spec:
         
         # 遍历所有修改的文件，确定它们属于哪些模块
         while IFS= read -r file; do
-          if [[ $file == app/backend/* ]]; then
+          echo "Processing file: $file"
+          # 使用 [ ] 替代 [[ ]] 以确保与 sh 兼容
+          # 使用双引号包裹变量以处理包含空格的文件名
+          if [ "${file}" != "${file#app/backend/}" ]; then
+            echo "Matched backend module"
             BACKEND=1
-          elif [[ $file == app/csms1.6/* ]]; then
+          elif [ "${file}" != "${file#app/csms1.6/}" ]; then
+            echo "Matched csms1.6 module"
             CSMS16=1
-          elif [[ $file == app/csms2.0.1/* ]]; then
+          elif [ "${file}" != "${file#app/csms2.0.1/}" ]; then
+            echo "Matched csms2.0.1 module"
             CSMS201=1
-          elif [[ $file == app/frontend/* ]]; then
+          elif [ "${file}" != "${file#app/frontend/}" ]; then
+            echo "Matched frontend module"
             FRONTEND=1
-          elif [[ $file == app/jobs/* ]]; then
+          elif [ "${file}" != "${file#app/jobs/}" ]; then
+            echo "Matched jobs module"
             JOBS=1
+          else
+            echo "File $file did not match any module pattern"
           fi
         done < /tmp/changed-files.txt
+        
+        echo "Module flags - BACKEND:$BACKEND CSMS16:$CSMS16 CSMS201:$CSMS201 FRONTEND:$FRONTEND JOBS:$JOBS"
         
         # 构建模块列表
         MODULES=""
@@ -94,13 +120,18 @@ spec:
           MODULES="${MODULES}jobs,"
         fi
         
-        # 删除末尾的逗号
+        echo "Modules string before trim: $MODULES"
+        
+        # 移除末尾的逗号
         MODULES=${MODULES%,}
         
+        echo "Modules string after trim: $MODULES"
+        
+        # 如果没有检测到模块，则报错退出，与Jenkinsfile行为一致
         if [ -z "$MODULES" ]; then
-          echo "Error: No modules detected for building"
+          echo "Error: No modules detected for building. Please check your commit."
           exit 1
-        else
-          echo -n "$MODULES" > $(results.apps-to-build.path)
-          echo "Modules to build: $MODULES"
         fi
+        
+        echo -n "$MODULES" > $(results.apps-to-build.path)
+        echo "Modules to build: $MODULES"

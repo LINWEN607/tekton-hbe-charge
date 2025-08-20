@@ -41,6 +41,15 @@ spec:
     - name: secret-token
       description: DingTalk webhook secret token (optional)
       default: ""
+    - name: git-url
+      description: Git repository URL for meta log
+      default: "http://10.255.5.150/cloud-platform/hbe-charge.git"
+    - name: git-commit
+      description: Git commit for meta log
+      default: ""
+    - name: build-time
+      description: Build time for meta log
+      default: ""
   resourcetemplates:
     - apiVersion: tekton.dev/v1beta1
       kind: PipelineRun
@@ -77,6 +86,12 @@ spec:
             value: $(tt.params.webhook-url)
           - name: secret-token
             value: $(tt.params.secret-token)
+          - name: git-url
+            value: $(tt.params.git-url)
+          - name: git-commit
+            value: $(tt.params.git-commit)
+          - name: build-time
+            value: $(tt.params.build-time)
         workspaces:
           - name: shared-workspace
             persistentVolumeClaim:

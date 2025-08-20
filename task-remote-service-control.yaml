@@ -1,0 +1,89 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: remote-service-control
+  namespace: cicd
+spec:
+  params:
+    - name: apps-to-build
+      type: string
+      description: Comma-separated list of apps to deploy
+    - name: target-branch
+      type: string
+      description: Target branch for deployment (dev/main/release)
+  workspaces:
+    - name: source
+  steps:
+    - name: control-services
+      image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/ghcr.io/appleboy/drone-ssh:1.7.7
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: DEV_SSH_KEY
+          valueFrom:
+            secretKeyRef:
+              name: deployment-ssh-keys
+              key: dev-ssh-key
+        - name: MAIN_SSH_KEY
+          valueFrom:
+            secretKeyRef:
+              name: deployment-ssh-keys
+              key: main-ssh-key
+        - name: RELEASE_SSH_KEY
+          valueFrom:
+            secretKeyRef:
+              name: deployment-ssh-keys
+              key: release-ssh-key
+      script: |
+        #!/bin/sh
+        set -e
+
+        # Run as root to solve apk permission issues
+        # Install necessary tools
+        apk add --no-cache openssh-client
+
+        APPS=$(params.apps-to-build)
+        TARGET_BRANCH=$(params.target-branch)
+
+        # Set deployment configuration based on branch
+        case $TARGET_BRANCH in
+          "dev")
+            HOST="192.168.30.111"
+            SSH_KEY="${DEV_SSH_KEY}"
+            ;;
+          "main")
+            HOST="192.168.30.111"
+            SSH_KEY="${MAIN_SSH_KEY}"
+            ;;
+          "release")
+            HOST="192.168.30.111"
+            SSH_KEY="${RELEASE_SSH_KEY}"
+            ;;
+          *)
+            echo "Error: No deployment configuration for branch $TARGET_BRANCH"
+            exit 1
+            ;;
+        esac
+
+        echo "Controlling services on host: $HOST"
+
+        # Convert comma-separated module list to array
+        IFS=',' read -ra APP_ARRAY <<< "$APPS"
+
+        # Create temporary SSH key file
+        SSH_KEY_FILE="/tmp/id_rsa"
+        echo "$SSH_KEY" > "$SSH_KEY_FILE"
+        chmod 600 "$SSH_KEY_FILE"
+
+        # Set SSH configuration
+        SSH_OPTS="-o StrictHostKeyChecking=no -i $SSH_KEY_FILE"
+
+        # Iterate through each module to start service
+        for app in "${APP_ARRAY[@]}"; do
+          echo "Starting service for module: $app"
+          
+          # Start service
+          ssh $SSH_OPTS root@$HOST "echo 'Starting new program...'; systemctl start hbecharge_$app"
+        done
+        
+        # Clean up temporary SSH key file
+        rm -f "$SSH_KEY_FILE"

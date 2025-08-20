@@ -6,14 +6,14 @@ metadata:
 spec:
   params:
     - name: git-revision
-      value: $(body.head_commit.id)
+      value: $(body.after)
     - name: git-branch
       value: $(body.ref)
     - name: git-repo-url
-      value: $(body.repository.url)
+      value: $(body.project.git_http_url)
     - name: commit-author
-      value: $(body.head_commit.author.name)
+      value: $(body.commits[0].author.name)
     - name: commit-message
-      value: $(body.head_commit.message)
+      value: $(body.commits[0].message)
     - name: commit-id
-      value: $(body.head_commit.id)
+      value: $(body.commits[0].id)

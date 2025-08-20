@@ -56,6 +56,18 @@ spec:
       type: string
       description: DingTalk webhook secret token (optional)
       default: ""
+    - name: git-url
+      type: string
+      description: Git repository URL for meta log
+      default: "http://10.255.5.150/cloud-platform/hbe-charge.git"
+    - name: git-commit
+      type: string
+      description: Git commit for meta log
+      default: ""
+    - name: build-time
+      type: string
+      description: Build time for meta log
+      default: ""
   workspaces:
     - name: shared-workspace
   tasks:
@@ -96,6 +108,12 @@ spec:
           value: $(params.target-branch)
         - name: project-name
           value: $(tasks.pull-and-detect.results.project-name)
+        - name: git-url
+          value: $(params.git-url)
+        - name: git-commit
+          value: $(params.git-commit)
+        - name: build-time
+          value: $(params.build-time)
       runAfter:
         - build-apps
     
