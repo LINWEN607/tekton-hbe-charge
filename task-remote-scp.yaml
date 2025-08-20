@@ -49,6 +49,10 @@ spec:
       type: string
       description: Enable backup functionality (true/false)
       default: "false"
+    - name: PROJECT_NAME
+      type: string
+      description: Project name
+      default: "hbe-charge"
   steps:
     - name: put
       image: docker.io/appleboy/drone-scp:1.6.14@sha256:0e0597678b948b0aa09888c66ac75af904cce81baf6af955208527d259c61818

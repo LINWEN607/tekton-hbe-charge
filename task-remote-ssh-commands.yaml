@@ -79,7 +79,7 @@ spec:
     - name: PROJECT_NAME
       type: string
       description: Project name
-      default: ""
+      default: "hbe-charge"
     - name: BUILD_TIME
       type: string
       description: Build timestamp
@@ -93,7 +93,6 @@ spec:
       image: docker.io/appleboy/drone-ssh:1.6.1@sha256:8252f5232316d832e14f259ed7b217d8d5f620d4668419d88ed47e1a48c0896a #tag: 1.6.1
       workingDir: $(workspaces.credentials.path)
       script: |
-
         export script="$(params.SSH_SCRIPT)"
         cmd=""
         [[ -f ./privatekey ]] && cmd="$cmd -i ./privatekey"
@@ -102,163 +101,119 @@ spec:
         [[ -f ./fingerprint ]] && cmd="$cmd --fingerprint $(cat ./fingerprint)"
         [[ -f ./ciphers ]] && cmd="$cmd --ciphers $(cat ./ciphers)"
         [[ $(params.USE_INSECURE_CIPHER) == "true" ]] && cmd="$cmd --useInsecureCipher true"
-
+        
         # Execute different operations based on OPERATION parameter
         case "$(params.OPERATION)" in
           "deploy")
-            # Full deployment operation
-            cat << 'EOF' > /tmp/deploy-script.sh
-            #!/bin/bash
-            set -e
+            # Full deployment operation - backup and stop service
+            ssh_cmd="set -e; "
+            ssh_cmd="${ssh_cmd} APP_NAME='$(params.APP_NAME)'; "
+            ssh_cmd="${ssh_cmd} REMOTE_PATH='$(params.REMOTE_PATH)'; "
+            ssh_cmd="${ssh_cmd} BACKUP_PATH='$(params.BACKUP_PATH)'; "
+            ssh_cmd="${ssh_cmd} PROJECT_NAME='$(params.PROJECT_NAME)'; "
             
-            APP_NAME="$(params.APP_NAME)"
-            REMOTE_PATH="$(params.REMOTE_PATH)"
-            BACKUP_PATH="$(params.BACKUP_PATH)"
-            FILE_SIZE="$(params.FILE_SIZE)"
-            FILE_HASH="$(params.FILE_HASH)"
-            GIT_COMMIT="$(params.GIT_COMMIT)"
-            GIT_BRANCH="$(params.GIT_BRANCH)"
-            PROJECT_NAME="$(params.PROJECT_NAME)"
-            BUILD_TIME="$(params.BUILD_TIME)"
-            COMMIT_MESSAGE="$(params.COMMIT_MESSAGE)"
+            # Backup section
+            ssh_cmd="${ssh_cmd} if [ -n \\\"\\\$APP_NAME\\\" ] && [ -n \\\"\\\$REMOTE_PATH\\\" ]; then "
+            ssh_cmd="${ssh_cmd} BASE_NAME=\\\"hbe-charge\\\"; "
+            ssh_cmd="${ssh_cmd} DEPLOY_PATH=\\\"\\\$REMOTE_PATH\\\"; "
+            ssh_cmd="${ssh_cmd} FILE_PATH=\\\"\\\$DEPLOY_PATH/main\\\"; "
+            ssh_cmd="${ssh_cmd} if [ -f \\\"\\\$FILE_PATH\\\" ]; then "
+            ssh_cmd="${ssh_cmd} mkdir -p \\\$BACKUP_PATH/hbe-charge/\\\$APP_NAME; "
+            ssh_cmd="${ssh_cmd} TIMESTAMP=\\\$(date +%Y%m%d%H%M%S); "
+            ssh_cmd="${ssh_cmd} BACKUP_FILE=\\\"\\\$BACKUP_PATH/hbe-charge/\\\$APP_NAME/\\\$BASE_NAME-\\\$TIMESTAMP\\\"; "
+            ssh_cmd="${ssh_cmd} cp \\\"\\\$FILE_PATH\\\" \\\"\\\$BACKUP_FILE\\\"; "
+            ssh_cmd="${ssh_cmd} echo \\\"Backed up old file to: \\\$BACKUP_FILE\\\"; "
+            ssh_cmd="${ssh_cmd} ls -t \\\$BACKUP_PATH/hbe-charge/\\\$APP_NAME/\\\$BASE_NAME-* 2>/dev/null | tail -n +4 | xargs -r rm -f; "
+            ssh_cmd="${ssh_cmd} echo \\\"Cleaned up old backup files\\\"; "
+            ssh_cmd="${ssh_cmd} else "
+            ssh_cmd="${ssh_cmd} echo \\\"No existing file found to backup\\\"; "
+            ssh_cmd="${ssh_cmd} fi; "
+            ssh_cmd="${ssh_cmd} fi; "
             
-            # Backup old version
-            echo "Backing up old version..."
-            if [ -n "$APP_NAME" ] && [ -n "$REMOTE_PATH" ]; then
-              BASE_NAME="hbe-charge"
-              DEPLOY_PATH="$REMOTE_PATH"
-              FILE_PATH="$DEPLOY_PATH/main"
-              
-              if [ -f "$FILE_PATH" ]; then
-                mkdir -p $BACKUP_PATH/hbe-charge/$APP_NAME
-                TIMESTAMP=$(date +%Y%m%d%H%M%S)
-                BACKUP_FILE="$BACKUP_PATH/hbe-charge/$APP_NAME/$BASE_NAME-$TIMESTAMP"
-                cp "$FILE_PATH" "$BACKUP_FILE"
-                echo "Backed up old file to: $BACKUP_FILE"
-                ls -t $BACKUP_PATH/hbe-charge/$APP_NAME/$BASE_NAME-* 2>/dev/null | tail -n +4 | xargs -r rm -f
-                echo "Cleaned up old backup files"
-              else
-                echo "No existing file found to backup"
-              fi
-            fi
+            # Stop service section
+            ssh_cmd="${ssh_cmd} echo \\\"Stopping service...\\\"; "
+            ssh_cmd="${ssh_cmd} if [ -n \\\"\\\$APP_NAME\\\" ]; then "
+            ssh_cmd="${ssh_cmd} systemctl stop hbecharge_\\\$APP_NAME || echo \\\"Service stop failed or service not running\\\"; "
+            ssh_cmd="${ssh_cmd} fi; "
+            ssh_cmd="${ssh_cmd} echo \\\"Deployment operations completed. Service will be started in the next step.\\\"; "
             
-            # Stop service
-            echo "Stopping service..."
-            if [ -n "$APP_NAME" ]; then
-              systemctl stop hbecharge_$APP_NAME || echo "Service stop failed or service not running"
-            fi
-            
-            # Start service will be done in a separate step
-            echo "Deployment operations completed. Service will be started in the next step."
-            EOF
-            
-            chmod +x /tmp/deploy-script.sh
-            drone-ssh -H $(params.HOST) -p $(params.PORT) -u $(params.USERNAME) -s "/tmp/deploy-script.sh" $cmd
+            drone-ssh -H $(params.HOST) -p $(params.PORT) -u $(params.USERNAME) -s "$ssh_cmd" $cmd
             ;;
             
           "start-service")
-            # Start application service operation
-            cat << 'EOF' > /tmp/start-service-script.sh
-            #!/bin/bash
-            set -e
-            
-            APP_NAME="$(params.APP_NAME)"
-            REMOTE_PATH="$(params.REMOTE_PATH)"
-            BACKUP_PATH="$(params.BACKUP_PATH)"
-            FILE_SIZE="$(params.FILE_SIZE)"
-            FILE_HASH="$(params.FILE_HASH)"
-            GIT_COMMIT="$(params.GIT_COMMIT)"
-            GIT_BRANCH="$(params.GIT_BRANCH)"
-            PROJECT_NAME="$(params.PROJECT_NAME)"
-            BUILD_TIME="$(params.BUILD_TIME)"
-            COMMIT_MESSAGE="$(params.COMMIT_MESSAGE)"
+            # Start application service operation with local metadata creation
+            {
+              echo "# 构建元数据信息"
+              echo "软件版本号: $(params.APP_NAME)_$(echo $(params.BUILD_TIME) | tr ' ' '_')"
+              echo "发布日期和时间: $(params.BUILD_TIME)"
+              echo "归属的项目: $(params.PROJECT_NAME)"
+              echo "代码仓库: Not provided"
+              echo "分支: $(params.GIT_BRANCH)"
+              echo "对应 revision: $(params.GIT_COMMIT)"
+              echo "二进制文件大小: $(params.FILE_SIZE) bytes"
+              echo "二进制文件 hash(sha256): $(params.FILE_HASH)"
+              echo "主要修改描述: $(params.COMMIT_MESSAGE)"
+              echo ""
+              echo "构建时间: $(date +"%Y-%m-%d %H:%M:%S")"
+              echo "构建状态: SUCCESS"
+            } > /tmp/meta.log
             
             # Start service
-            echo "Starting service..."
-            if [ -n "$APP_NAME" ]; then
-              systemctl start hbecharge_$APP_NAME
-            fi
+            ssh_cmd="set -e; "
+            ssh_cmd="${ssh_cmd} APP_NAME='$(params.APP_NAME)'; "
+            ssh_cmd="${ssh_cmd} echo \\\"Starting service...\\\"; "
+            ssh_cmd="${ssh_cmd} if [ -n \\\"\\\$APP_NAME\\\" ]; then "
+            ssh_cmd="${ssh_cmd} systemctl start hbecharge_\\\$APP_NAME; "
+            ssh_cmd="${ssh_cmd} fi; "
             
-            # Create or update meta file
-            if [ -n "$APP_NAME" ] && [ -n "$REMOTE_PATH" ]; then
-              cat << METADATA_EOF > /tmp/meta.log
-            # 构建元数据信息
-            软件版本号: $APP_NAME_${BUILD_TIME// /_}
-            发布日期和时间: $BUILD_TIME
-            归属的项目: $PROJECT_NAME
-            代码仓库: Not provided
-            分支: $GIT_BRANCH
-            对应 revision: $GIT_COMMIT
-            二进制文件大小: $FILE_SIZE bytes
-            二进制文件 hash(sha256): $FILE_HASH
-            主要修改描述: $COMMIT_MESSAGE
+            drone-ssh -H $(params.HOST) -p $(params.PORT) -u $(params.USERNAME) -s "$ssh_cmd" $cmd
             
-            构建时间: $(date +"%Y-%m-%d %H:%M:%S")
-            构建状态: SUCCESS
-            METADATA_EOF
-              
-              # Append meta file to remote path
-              cat /tmp/meta.log | ssh -o StrictHostKeyChecking=no -i ./privatekey $(params.USERNAME)@$(params.HOST) "cat >> $REMOTE_PATH/meta.log"
-              echo "Meta file updated"
-            fi
-            EOF
-            
-            chmod +x /tmp/start-service-script.sh
-            drone-ssh -H $(params.HOST) -p $(params.PORT) -u $(params.USERNAME) -s "/tmp/start-service-script.sh" $cmd
+            # Transfer metadata file to remote server and append to existing meta.log
+            cat /tmp/meta.log | ssh -o StrictHostKeyChecking=no -i ./privatekey $(params.USERNAME)@$(params.HOST) "cat >> $(params.REMOTE_PATH)/meta.log"
+            echo "Meta file updated"
             ;;
             
           "backup-only")
             # Backup operation only
-            cat << 'EOF' > /tmp/backup-script.sh
-            #!/bin/bash
-            set -e
+            ssh_cmd="set -e; "
+            ssh_cmd="${ssh_cmd} APP_NAME='$(params.APP_NAME)'; "
+            ssh_cmd="${ssh_cmd} REMOTE_PATH='$(params.REMOTE_PATH)'; "
+            ssh_cmd="${ssh_cmd} BACKUP_PATH='$(params.BACKUP_PATH)'; "
+            ssh_cmd="${ssh_cmd} PROJECT_NAME='$(params.PROJECT_NAME)'; "
             
-            APP_NAME="$(params.APP_NAME)"
-            REMOTE_PATH="$(params.REMOTE_PATH)"
-            BACKUP_PATH="$(params.BACKUP_PATH)"
+            ssh_cmd="${ssh_cmd} if [ -n \\\"\\\$APP_NAME\\\" ] && [ -n \\\"\\\$REMOTE_PATH\\\" ]; then "
+            ssh_cmd="${ssh_cmd} BASE_NAME=\\\"hbe-charge\\\"; "
+            ssh_cmd="${ssh_cmd} DEPLOY_PATH=\\\"\\\$REMOTE_PATH\\\"; "
+            ssh_cmd="${ssh_cmd} FILE_PATH=\\\"\\\$DEPLOY_PATH/main\\\"; "
+            ssh_cmd="${ssh_cmd} echo \\\"Backing up files...\\\"; "
+            ssh_cmd="${ssh_cmd} if [ -f \\\"\\\$FILE_PATH\\\" ]; then "
+            ssh_cmd="${ssh_cmd} mkdir -p \\\$BACKUP_PATH/hbe-charge/\\\$APP_NAME; "
+            ssh_cmd="${ssh_cmd} TIMESTAMP=\\\$(date +%Y%m%d%H%M%S); "
+            ssh_cmd="${ssh_cmd} BACKUP_FILE=\\\"\\\$BACKUP_PATH/hbe-charge/\\\$APP_NAME/\\\$BASE_NAME-\\\$TIMESTAMP\\\"; "
+            ssh_cmd="${ssh_cmd} cp \\\"\\\$FILE_PATH\\\" \\\"\\\$BACKUP_FILE\\\"; "
+            ssh_cmd="${ssh_cmd} echo \\\"Backed up file to: \\\$BACKUP_FILE\\\"; "
+            ssh_cmd="${ssh_cmd} ls -t \\\$BACKUP_PATH/hbe-charge/\\\$APP_NAME/\\\$BASE_NAME-* 2>/dev/null | tail -n +4 | xargs -r rm -f; "
+            ssh_cmd="${ssh_cmd} echo \\\"Cleaned up old backup files\\\"; "
+            ssh_cmd="${ssh_cmd} else "
+            ssh_cmd="${ssh_cmd} echo \\\"No existing file found to backup\\\"; "
+            ssh_cmd="${ssh_cmd} fi; "
+            ssh_cmd="${ssh_cmd} else "
+            ssh_cmd="${ssh_cmd} echo \\\"APP_NAME or REMOTE_PATH not provided for backup\\\"; "
+            ssh_cmd="${ssh_cmd} fi "
             
-            if [ -n "$APP_NAME" ] && [ -n "$REMOTE_PATH" ]; then
-              BASE_NAME="hbe-charge"
-              DEPLOY_PATH="$REMOTE_PATH"
-              FILE_PATH="$DEPLOY_PATH/main"
-              
-              echo "Backing up files..."
-              if [ -f "$FILE_PATH" ]; then
-                mkdir -p $BACKUP_PATH/hbe-charge/$APP_NAME
-                TIMESTAMP=$(date +%Y%m%d%H%M%S)
-                BACKUP_FILE="$BACKUP_PATH/hbe-charge/$APP_NAME/$BASE_NAME-$TIMESTAMP"
-                cp "$FILE_PATH" "$BACKUP_FILE"
-                echo "Backed up file to: $BACKUP_FILE"
-                ls -t $BACKUP_PATH/hbe-charge/$APP_NAME/$BASE_NAME-* 2>/dev/null | tail -n +4 | xargs -r rm -f
-                echo "Cleaned up old backup files"
-              else
-                echo "No existing file found to backup"
-              fi
-            else
-              echo "APP_NAME or REMOTE_PATH not provided for backup"
-            fi
-            EOF
-            
-            chmod +x /tmp/backup-script.sh
-            drone-ssh -H $(params.HOST) -p $(params.PORT) -u $(params.USERNAME) -s "/tmp/backup-script.sh" $cmd
+            drone-ssh -H $(params.HOST) -p $(params.PORT) -u $(params.USERNAME) -s "$ssh_cmd" $cmd
             ;;
             
           "stop-service")
             # Stop service operation
-            cat << 'EOF' > /tmp/stop-service-script.sh
-            #!/bin/bash
-            set -e
+            ssh_cmd="set -e; "
+            ssh_cmd="${ssh_cmd} APP_NAME='$(params.APP_NAME)'; "
+            ssh_cmd="${ssh_cmd} echo \\\"Stopping service...\\\"; "
+            ssh_cmd="${ssh_cmd} if [ -n \\\"\\\$APP_NAME\\\" ]; then "
+            ssh_cmd="${ssh_cmd} systemctl stop hbecharge_\\\$APP_NAME || echo \\\"Service stop failed or service not running\\\"; "
+            ssh_cmd="${ssh_cmd} fi "
             
-            APP_NAME="$(params.APP_NAME)"
-            
-            echo "Stopping service..."
-            if [ -n "$APP_NAME" ]; then
-              systemctl stop hbecharge_$APP_NAME || echo "Service stop failed or service not running"
-            fi
-            EOF
-            
-            chmod +x /tmp/stop-service-script.sh
-            drone-ssh -H $(params.HOST) -p $(params.PORT) -u $(params.USERNAME) -s "/tmp/stop-service-script.sh" $cmd
+            drone-ssh -H $(params.HOST) -p $(params.PORT) -u $(params.USERNAME) -s "$ssh_cmd" $cmd
             ;;
             
           *)

@@ -87,9 +87,9 @@ spec:
           - name: secret-token
             value: $(tt.params.secret-token)
           - name: git-url
-            value: $(tt.params.git-url)
+            value: $(tt.params.git-repo-url)
           - name: git-commit
-            value: $(tt.params.git-commit)
+            value: $(tt.params.commit-id)
           - name: build-time
             value: $(tt.params.build-time)
         workspaces:

@@ -95,27 +95,95 @@ spec:
       runAfter:
         - pull-and-detect
     
-    - name: deploy-apps
+    - name: deploy-apps-file-transfer
       taskRef:
-        name: deploy-apps
+        name: remote-scp
       workspaces:
-        - name: source
+        - name: storage
+          workspace: shared-workspace
+        - name: credentials
           workspace: shared-workspace
       params:
-        - name: apps-to-build
-          value: $(tasks.pull-and-detect.results.apps-to-build)
-        - name: target-branch
-          value: $(params.target-branch)
-        - name: project-name
-          value: $(tasks.pull-and-detect.results.project-name)
-        - name: git-url
-          value: $(params.git-url)
-        - name: git-commit
-          value: $(params.git-commit)
-        - name: build-time
-          value: $(params.build-time)
+        - name: HOST
+          value: "192.168.30.111"
+        - name: USERNAME
+          value: "root"
+        - name: PORT
+          value: "22"
+        - name: TO_PATH
+          value: "/usr/local/www/go/src/hbe-charge/app"
+        - name: LOCAL_PATH
+          value: "app"
+        - name: APP_NAME
+          value: "$(tasks.pull-and-detect.results.apps-to-build)"
+        - name: PROJECT_NAME
+          value: "$(params.project-name)"
       runAfter:
         - build-apps
+
+    - name: deploy-apps-service-control
+      taskRef:
+        name: remote-ssh-commands
+      workspaces:
+        - name: credentials
+          workspace: shared-workspace
+      params:
+        - name: HOST
+          value: "192.168.30.111"
+        - name: USERNAME
+          value: "root"
+        - name: PORT
+          value: "22"
+        - name: OPERATION
+          value: "deploy"
+        - name: APP_NAME
+          value: "$(tasks.pull-and-detect.results.apps-to-build)"
+        - name: REMOTE_PATH
+          value: "/usr/local/www/go/src/hbe-charge/app"
+        - name: PROJECT_NAME
+          value: "$(params.project-name)"
+        - name: GIT_BRANCH
+          value: "$(params.branch)"
+        - name: GIT_COMMIT
+          value: "$(params.git-commit)"
+        - name: COMMIT_MESSAGE
+          value: "$(params.commit-message)"
+        - name: BUILD_TIME
+          value: "$(params.build-time)"
+      runAfter:
+        - deploy-apps-file-transfer
+    
+    - name: start-apps-service
+      taskRef:
+        name: remote-ssh-commands
+      workspaces:
+        - name: credentials
+          workspace: shared-workspace
+      params:
+        - name: HOST
+          value: "192.168.30.111"
+        - name: USERNAME
+          value: "root"
+        - name: PORT
+          value: "22"
+        - name: OPERATION
+          value: "start-service"
+        - name: APP_NAME
+          value: "$(tasks.pull-and-detect.results.apps-to-build)"
+        - name: REMOTE_PATH
+          value: "/usr/local/www/go/src/hbe-charge/app"
+        - name: PROJECT_NAME
+          value: "$(params.project-name)"
+        - name: GIT_BRANCH
+          value: "$(params.branch)"
+        - name: GIT_COMMIT
+          value: "$(params.git-commit)"
+        - name: COMMIT_MESSAGE
+          value: "$(params.commit-message)"
+        - name: BUILD_TIME
+          value: "$(params.build-time)"
+      runAfter:
+        - deploy-apps-service-control
     
   finally:
     - name: dingtalk-notify
