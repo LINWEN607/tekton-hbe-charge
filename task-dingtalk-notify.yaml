@@ -46,6 +46,24 @@ spec:
             secretKeyRef:
               name: dingtalk-webhook-secret
               key: secret-token
+        - name: STATUS
+          value: "$(params.status)"
+        - name: PROJECT_NAME
+          value: "$(params.project-name)"
+        - name: JOB_NAME
+          value: "$(params.job-name)"
+        - name: APPS_TO_BUILD
+          value: "$(params.apps-to-build)"
+        - name: COMMIT_ID
+          value: "$(params.commit-id)"
+        - name: COMMIT_MESSAGE
+          value: "$(params.commit-message)"
+        - name: COMMIT_AUTHOR
+          value: "$(params.commit-author)"
+        - name: DURATION
+          value: "$(params.duration)"
+        - name: BUILD_USER
+          value: "$(params.build-user)"
       script: |
         #!/bin/sh
         set -e
@@ -133,8 +151,9 @@ spec:
         JSON_DATA="$JSON_DATA}"
 
         # 计算签名并发送请求
-        TIMESTAMP_MS=$(date +%s%3N)
+        # 使用13位毫秒时间戳
+        TIMESTAMP_MS=$(date +%s000)
         SIGN_STRING="$TIMESTAMP_MS\n$SECRET_TOKEN"
-        SIGNATURE=$(echo -n "$SIGN_STRING" | openssl dgst -sha256 -hmac "$SECRET_TOKEN" -binary | base64 | sed 's/+/%2B/g' | sed 's/\//%2F/g' | sed 's/=/%3D/g')
+        SIGNATURE=$(printf "%s" "$SIGN_STRING" | openssl dgst -sha256 -hmac "$SECRET_TOKEN" -binary | base64 | sed 's/+/%2B/g' | sed 's/\//%2F/g' | sed 's/=/%3D/g')
         WEBHOOK_URL_WITH_SIGN="$WEBHOOK_URL&timestamp=$TIMESTAMP_MS&sign=$SIGNATURE"
         curl -X POST -H "Content-Type: application/json" -d "$JSON_DATA" "$WEBHOOK_URL_WITH_SIGN"
