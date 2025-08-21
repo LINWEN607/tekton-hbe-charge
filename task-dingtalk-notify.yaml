@@ -34,7 +34,7 @@ spec:
       description: User who triggered the build
   steps:
     - name: send-notification
-      image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/curlimages/curl:8.9.1
+      image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/xbmlz/sonar-dingtalk-plugin:latest
       env:
         - name: WEBHOOK_URL
           valueFrom:
@@ -49,12 +49,6 @@ spec:
       script: |
         #!/bin/sh
         set -e
-        
-        # Install openssl if not present (Alpine Linux)
-        if ! command -v openssl >/dev/null 2>&1; then
-          echo "Installing openssl..."
-          apk add --no-cache openssl
-        fi
         
         STATUS="$(params.status)"
         PROJECT_NAME="$(params.project-name)"

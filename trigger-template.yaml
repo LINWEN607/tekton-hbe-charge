@@ -5,11 +5,9 @@ metadata:
   namespace: cicd
 spec:
   params:
-    - name: git-revision
-      description: The git revision
-      default: main
-    - name: git-branch
-      description: The git branch
+    - name: branch
+      description: Git branch name
+      default: "main"
     - name: git-repo-url
       description: The git repository url
     - name: commit-author
@@ -61,7 +59,7 @@ spec:
           name: hbe-charge-pipeline
         params:
           - name: branch
-            value: $(tt.params.git-branch)
+            value: $(tt.params.branch)
           - name: repo-url
             value: $(tt.params.git-repo-url)
           - name: commit-id

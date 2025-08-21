@@ -19,8 +19,8 @@ spec:
       value: $(body.commits[0].id)
     - name: project-name
       value: $(body.project.name)
-    - name: target-branch
-      value: $(body.ref.split('/')[2]) # 确保提取分支名称的逻辑正确
+    - name: branch
+      value: $(body.ref.split('/')[2])
     - name: build-user
       value: $(body.user_username)
     - name: git-url
