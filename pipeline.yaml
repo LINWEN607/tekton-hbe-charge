@@ -106,20 +106,12 @@ spec:
       params:
         - name: TARGET_BRANCH
           value: "$(params.target-branch)"
-        - name: HOST
-          value: "192.168.30.111"
-        - name: USERNAME
-          value: "root"
-        - name: PORT
-          value: "22"
-        - name: TO_PATH
-          value: "/usr/local/www/go/src/hbe-charge/app"
-        - name: LOCAL_PATH
-          value: "app"
         - name: APPS_TO_BUILD
           value: "$(tasks.pull-and-detect.results.apps-to-build)"
         - name: PROJECT_NAME
           value: "$(params.project-name)"
+        - name: LOCAL_PATH
+          value: "app"
       runAfter:
         - build-apps
 
@@ -201,13 +193,13 @@ spec:
         name: dingtalk-notify
       params:
         - name: status
-          value: $(tasks.status)
+          value: $(params.status)
         - name: project-name
-          value: $(tasks.pull-and-detect.results.project-name)
+          value: $(params.project-name)
         - name: job-name
-          value: $(tasks.pull-and-detect.results.project-name)
+          value: $(params.project-name)
         - name: apps-to-build
-          value: $(tasks.pull-and-detect.results.apps-to-build)
+          value: $(params.apps-to-build)
         - name: commit-id
           value: $(params.commit-id)
         - name: commit-message
@@ -218,7 +210,3 @@ spec:
           value: $(params.duration)
         - name: build-user
           value: $(params.build-user)
-        - name: webhook-url
-          value: $(params.webhook-url)
-        - name: secret-token
-          value: $(params.secret-token)

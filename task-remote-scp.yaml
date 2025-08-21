@@ -116,9 +116,14 @@ spec:
           PORT="22"
         fi
         
-        # If KEY_FILE is not set, use default key file
-        if [ -z "$KEY_FILE" ]; then
-          KEY_FILE="privatekey"
+        # Check if branch-specific key file exists, otherwise use default
+        if [ -n "$KEY_FILE" ] && [ -f "$(workspaces.credentials.path)/$KEY_FILE" ]; then
+          FINAL_KEY_FILE="$KEY_FILE"
+        elif [ -f "$(workspaces.credentials.path)/privatekey" ]; then
+          FINAL_KEY_FILE="privatekey"
+        else
+          echo "Error: No SSH key file found"
+          exit 1
         fi
         
         APPS=$(params.APPS_TO_BUILD)
@@ -149,7 +154,7 @@ spec:
           fi
           
           # Transfer files using drone-scp for this specific app
-          drone-scp --host "$HOST" --port "$PORT" --username "$(params.USERNAME)" --key-path "$(workspaces.credentials.path)/$KEY_FILE" --target "$REMOTE_PATH" --source "$(params.LOCAL_PATH)/$app"
+          drone-scp --host "$HOST" --port "$PORT" --username "$(params.USERNAME)" --key-path "$(workspaces.credentials.path)/$FINAL_KEY_FILE" --target "$REMOTE_PATH" --source "$(params.LOCAL_PATH)/$app"
         done < /tmp/apps.txt
         
         rm /tmp/apps.txt

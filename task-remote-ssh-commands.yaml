@@ -103,18 +103,7 @@ spec:
       script: |
         export script="$(params.SSH_SCRIPT)"
         cmd=""
-        # Use branch-specific key file if available, otherwise use default
-        if [ -f "./$KEY_FILE" ]; then
-          cmd="$cmd -i ./$KEY_FILE"
-        elif [ -f ./privatekey ]; then
-          cmd="$cmd -i ./privatekey"
-        fi
-        [[ -f ./password ]] && cmd="$cmd -P $(cat ./password)"
-        [[ -f ./passphrase ]] && cmd="$cmd --ssh-passphrase $(cat ./passphrase)"
-        [[ -f ./fingerprint ]] && cmd="$cmd --fingerprint $(cat ./fingerprint)"
-        [[ -f ./ciphers ]] && cmd="$cmd --ciphers $(cat ./ciphers)"
-        [[ $(params.USE_INSECURE_CIPHER) == "true" ]] && cmd="$cmd --useInsecureCipher true"
-
+        
         # Set deployment configuration based on branch
         case "$(params.TARGET_BRANCH)" in
           "dev")
@@ -159,10 +148,23 @@ spec:
           PORT="22"
         fi
 
-        # If KEY_FILE is not set, use default key file
-        if [ -z "$KEY_FILE" ]; then
-          KEY_FILE="privatekey"
+        # Check if branch-specific key file exists, otherwise use default
+        if [ -n "$KEY_FILE" ] && [ -f "./$KEY_FILE" ]; then
+          FINAL_KEY_FILE="$KEY_FILE"
+        elif [ -f "./privatekey" ]; then
+          FINAL_KEY_FILE="privatekey"
+        else
+          echo "Error: No SSH key file found"
+          exit 1
         fi
+        
+        # Use the final key file for SSH connection
+        cmd="$cmd -i ./$FINAL_KEY_FILE"
+        [[ -f ./password ]] && cmd="$cmd -P $(cat ./password)"
+        [[ -f ./passphrase ]] && cmd="$cmd --ssh-passphrase $(cat ./passphrase)"
+        [[ -f ./fingerprint ]] && cmd="$cmd --fingerprint $(cat ./fingerprint)"
+        [[ -f ./ciphers ]] && cmd="$cmd --ciphers $(cat ./ciphers)"
+        [[ $(params.USE_INSECURE_CIPHER) == "true" ]] && cmd="$cmd --useInsecureCipher true"
 
         APPS=$(params.APPS_TO_BUILD)
         
@@ -252,7 +254,7 @@ spec:
               drone-ssh -H $HOST -p $PORT -u $(params.USERNAME) -s "$ssh_cmd" $cmd
               
               # Transfer metadata file to remote server and append to existing meta.log
-              cat /tmp/meta.log | ssh -o StrictHostKeyChecking=no -i ./$KEY_FILE $(params.USERNAME)@$HOST -p $PORT "cat >> $FULL_REMOTE_PATH/meta.log"
+              cat /tmp/meta.log | ssh -o StrictHostKeyChecking=no -i ./$FINAL_KEY_FILE $(params.USERNAME)@$HOST -p $PORT "cat >> $FULL_REMOTE_PATH/meta.log"
               echo "Meta file updated for app $app"
               ;;
               
