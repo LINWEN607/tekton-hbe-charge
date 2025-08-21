@@ -106,11 +106,11 @@ spec:
           workspace: credentials
       params:
         - name: TARGET_BRANCH
-          value: "$(params.target-branch)"
+          value: "$(params.branch)"
         - name: APPS_TO_BUILD
           value: "$(tasks.pull-and-detect.results.apps-to-build)"
         - name: PROJECT_NAME
-          value: "$(params.project-name)"
+          value: "$(tasks.pull-and-detect.results.project-name)"
         - name: LOCAL_PATH
           value: "app"
       runAfter:
@@ -124,23 +124,15 @@ spec:
           workspace: credentials
       params:
         - name: TARGET_BRANCH
-          value: "$(params.target-branch)"
-        - name: HOST
-          value: "192.168.30.111"
-        - name: USERNAME
-          value: "root"
-        - name: PORT
-          value: "22"
-        - name: SSH_SCRIPT
-          value: ""
+          value: "$(params.branch)"
         - name: OPERATION
           value: "deploy"
         - name: APPS_TO_BUILD
           value: "$(tasks.pull-and-detect.results.apps-to-build)"
         - name: REMOTE_PATH
-          value: "/usr/local/www/go/src/hbe-charge/app"
+          value: "/usr/local/www/go/src/$(tasks.pull-and-detect.results.project-name)/app"
         - name: PROJECT_NAME
-          value: "$(params.project-name)"
+          value: "$(tasks.pull-and-detect.results.project-name)"
         - name: GIT_BRANCH
           value: "$(params.branch)"
         - name: GIT_COMMIT
@@ -160,23 +152,15 @@ spec:
           workspace: credentials
       params:
         - name: TARGET_BRANCH
-          value: "$(params.target-branch)"
-        - name: HOST
-          value: "192.168.30.111"
-        - name: USERNAME
-          value: "root"
-        - name: PORT
-          value: "22"
-        - name: SSH_SCRIPT
-          value: ""
+          value: "$(params.branch)"
         - name: OPERATION
           value: "start-service"
         - name: APPS_TO_BUILD
           value: "$(tasks.pull-and-detect.results.apps-to-build)"
         - name: REMOTE_PATH
-          value: "/usr/local/www/go/src/hbe-charge/app"
+          value: "/usr/local/www/go/src/$(tasks.pull-and-detect.results.project-name)/app"
         - name: PROJECT_NAME
-          value: "$(params.project-name)"
+          value: "$(tasks.pull-and-detect.results.project-name)"
         - name: GIT_BRANCH
           value: "$(params.branch)"
         - name: GIT_COMMIT
@@ -196,9 +180,9 @@ spec:
         - name: status
           value: $(params.status)
         - name: project-name
-          value: $(params.project-name)
+          value: $(tasks.pull-and-detect.results.project-name)
         - name: job-name
-          value: $(params.project-name)
+          value: $(tasks.pull-and-detect.results.project-name)
         - name: apps-to-build
           value: $(params.apps-to-build)
         - name: commit-id
