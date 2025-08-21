@@ -104,6 +104,8 @@ spec:
         - name: credentials
           workspace: shared-workspace
       params:
+        - name: TARGET_BRANCH
+          value: "$(params.target-branch)"
         - name: HOST
           value: "192.168.30.111"
         - name: USERNAME
@@ -128,6 +130,8 @@ spec:
         - name: credentials
           workspace: shared-workspace
       params:
+        - name: TARGET_BRANCH
+          value: "$(params.target-branch)"
         - name: HOST
           value: "192.168.30.111"
         - name: USERNAME
@@ -162,6 +166,8 @@ spec:
         - name: credentials
           workspace: shared-workspace
       params:
+        - name: TARGET_BRANCH
+          value: "$(params.target-branch)"
         - name: HOST
           value: "192.168.30.111"
         - name: USERNAME
