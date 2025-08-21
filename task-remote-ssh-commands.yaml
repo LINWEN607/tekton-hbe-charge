@@ -104,6 +104,11 @@ spec:
         export script="$(params.SSH_SCRIPT)"
         cmd=""
         
+        # Debug information
+        echo "Debug: Current working directory: $(pwd)"
+        echo "Debug: Credentials workspace contents:"
+        ls -la
+        
         # Set deployment configuration based on branch
         case "$(params.TARGET_BRANCH)" in
           "dev")
@@ -148,13 +153,22 @@ spec:
           PORT="22"
         fi
 
+        echo "Debug: TARGET_BRANCH=$(params.TARGET_BRANCH)"
+        echo "Debug: Selected HOST=$HOST"
+        echo "Debug: Selected PORT=$PORT"
+        echo "Debug: Selected KEY_FILE=$KEY_FILE"
+        
         # Check if branch-specific key file exists, otherwise use default
         if [ -n "$KEY_FILE" ] && [ -f "./$KEY_FILE" ]; then
           FINAL_KEY_FILE="$KEY_FILE"
+          echo "Debug: Using branch-specific key file: $FINAL_KEY_FILE"
         elif [ -f "./privatekey" ]; then
           FINAL_KEY_FILE="privatekey"
+          echo "Debug: Using default key file: $FINAL_KEY_FILE"
         else
           echo "Error: No SSH key file found"
+          echo "Debug: Available files in credentials workspace:"
+          ls -la
           exit 1
         fi
         

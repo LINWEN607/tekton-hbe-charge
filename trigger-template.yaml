@@ -87,12 +87,15 @@ spec:
           - name: secret-token
             value: $(tt.params.secret-token)
           - name: git-url
-            value: $(tt.params.git-repo-url)
+            value: $(tt.params.git-url)
           - name: git-commit
-            value: $(tt.params.commit-id)
+            value: $(tt.params.git-commit)
           - name: build-time
             value: $(tt.params.build-time)
         workspaces:
           - name: shared-workspace
             persistentVolumeClaim:
               claimName: shared-data-pvc-1
+          - name: credentials
+            secret:
+              secretName: deployment-ssh-keys

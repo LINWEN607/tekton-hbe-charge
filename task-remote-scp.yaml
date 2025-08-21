@@ -66,6 +66,12 @@ spec:
 
         cd "$(workspaces.storage.path)" || exit
 
+        # Debug information
+        echo "Debug: Current working directory: $(pwd)"
+        echo "Debug: Credentials workspace path: $(workspaces.credentials.path)"
+        echo "Debug: Credentials workspace contents:"
+        ls -la "$(workspaces.credentials.path)/"
+        
         # Perform backup if enabled
         if [ "$(params.ENABLE_BACKUP)" = "true" ] && [ -n "$(params.APPS_TO_BUILD)" ]; then
           echo "Setting up backup functionality..."
@@ -116,13 +122,22 @@ spec:
           PORT="22"
         fi
         
+        echo "Debug: TARGET_BRANCH=$(params.TARGET_BRANCH)"
+        echo "Debug: Selected HOST=$HOST"
+        echo "Debug: Selected PORT=$PORT"
+        echo "Debug: Selected KEY_FILE=$KEY_FILE"
+        
         # Check if branch-specific key file exists, otherwise use default
         if [ -n "$KEY_FILE" ] && [ -f "$(workspaces.credentials.path)/$KEY_FILE" ]; then
           FINAL_KEY_FILE="$KEY_FILE"
+          echo "Debug: Using branch-specific key file: $FINAL_KEY_FILE"
         elif [ -f "$(workspaces.credentials.path)/privatekey" ]; then
           FINAL_KEY_FILE="privatekey"
+          echo "Debug: Using default key file: $FINAL_KEY_FILE"
         else
           echo "Error: No SSH key file found"
+          echo "Debug: Available files in credentials workspace:"
+          ls -la "$(workspaces.credentials.path)/"
           exit 1
         fi
         
