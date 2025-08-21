@@ -49,7 +49,7 @@ spec:
       script: |
         #!/bin/sh
         set -e
-        
+
         STATUS="$(params.status)"
         PROJECT_NAME="$(params.project-name)"
         JOB_NAME="$(params.job-name)"
@@ -61,7 +61,7 @@ spec:
         BUILD_USER="$(params.build-user)"
         WEBHOOK_URL="${WEBHOOK_URL}"
         SECRET_TOKEN="${SECRET_TOKEN:-""}"
-        
+
         # 获取提交者的手机号（在实际实现中，这应该从某种配置中获取）
         case $COMMIT_AUTHOR in
           "lins")
@@ -80,7 +80,7 @@ spec:
             PHONE_NUMBER=""
             ;;
         esac
-        
+
         # 根据状态设置标题和内容
         case $STATUS in
           "Succeeded")
@@ -100,12 +100,12 @@ spec:
             STATUS_TEXT="构建状态: $STATUS"
             ;;
         esac
-        
+
         TIMESTAMP=$(date +"%Y-%m-%d %H:%M:%S")
-        
+
         # 构建钉钉消息内容，使用引号包围变量以避免特殊字符问题
         MESSAGE="### $STATUS_TEXT\n\n- **项目名称**：$PROJECT_NAME\n- **任务名称**：$JOB_NAME\n- **构建服务**：$APPS_TO_BUILD\n- **任务状态**：$STATUS_TEXT\n- **任务持续时间**：$DURATION\n- **Commit ID**：$COMMIT_ID\n- **Commit 信息**：$COMMIT_MESSAGE\n- **修改人**：$COMMIT_AUTHOR\n\n> 构建时间：$TIMESTAMP\n> 构建人：$BUILD_USER\n\n**操作建议**："
-        
+
         # 添加特定状态的操作建议
         case $STATUS in
           "Succeeded")
@@ -121,17 +121,17 @@ spec:
             MESSAGE="$MESSAGE\n- 未知状态，请联系系统管理员"
             ;;
         esac
-        
+
         # 构建JSON数据，使用引号包围变量以避免特殊字符问题
         JSON_DATA="{\"msgtype\": \"markdown\", \"markdown\": {\"title\": \"$TITLE\", \"text\": \"$MESSAGE\"}"
-        
+
         # 添加@功能
         if [ -n "$PHONE_NUMBER" ]; then
           JSON_DATA="$JSON_DATA, \"at\": {\"atMobiles\": [\"$PHONE_NUMBER\"], \"isAtAll\": false}"
         fi
-        
+
         JSON_DATA="$JSON_DATA}"
-        
+
         # 计算签名并发送请求
         TIMESTAMP_MS=$(date +%s%3N)
         SIGN_STRING="$TIMESTAMP_MS\n$SECRET_TOKEN"

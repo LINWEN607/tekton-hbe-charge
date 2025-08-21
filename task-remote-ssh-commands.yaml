@@ -103,12 +103,12 @@ spec:
       script: |
         export script="$(params.SSH_SCRIPT)"
         cmd=""
-        
+
         # Debug information
         echo "Debug: Current working directory: $(pwd)"
         echo "Debug: Credentials workspace contents:"
         ls -la
-        
+
         # Set deployment configuration based on branch
         case "$(params.TARGET_BRANCH)" in
           "dev")
@@ -157,7 +157,7 @@ spec:
         echo "Debug: Selected HOST=$HOST"
         echo "Debug: Selected PORT=$PORT"
         echo "Debug: Selected KEY_FILE=$KEY_FILE"
-        
+
         # Check if branch-specific key file exists, otherwise use default
         if [ -n "$KEY_FILE" ] && [ -f "./$KEY_FILE" ]; then
           FINAL_KEY_FILE="$KEY_FILE"
@@ -171,7 +171,7 @@ spec:
           ls -la
           exit 1
         fi
-        
+
         # Use the final key file for SSH connection
         cmd="$cmd -i ./$FINAL_KEY_FILE"
         [[ -f ./password ]] && cmd="$cmd -P $(cat ./password)"
@@ -181,13 +181,13 @@ spec:
         [[ $(params.USE_INSECURE_CIPHER) == "true" ]] && cmd="$cmd --useInsecureCipher true"
 
         APPS=$(params.APPS_TO_BUILD)
-        
+
         # If no apps to build, exit successfully
         if [ -z "$APPS" ]; then
           echo "No apps to process"
           exit 0
         fi
-        
+
         # Process each app in the list
         echo "$APPS" | tr ',' '\n' > /tmp/apps.txt
         while IFS= read -r app; do
@@ -322,5 +322,5 @@ spec:
               ;;
           esac
         done < /tmp/apps.txt
-        
+
         rm /tmp/apps.txt

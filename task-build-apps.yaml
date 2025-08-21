@@ -23,19 +23,19 @@ spec:
       script: |
         #!/bin/sh
         set -e
-        
+
         APPS=$(params.apps-to-build)
         echo "Apps to build: $APPS"
-        
+
         if [ -z "$APPS" ]; then
           echo "No apps to build"
           echo -n "Build successful" > $(results.build-output.path)
           exit 0
         fi
-        
+
         # 将apps列表写入临时文件并逐行处理，避免循环问题
         echo "$APPS" | tr ',' '\n' > /tmp/apps.txt
-        
+
         # 逐行读取应用名称并构建
         while IFS= read -r app; do
           if [ -z "$app" ]; then
@@ -76,7 +76,7 @@ spec:
           echo "Successfully built and processed $app"
           cd ../..
         done < /tmp/apps.txt
-        
+
         rm /tmp/apps.txt
         echo -n "Build successful" > $(results.build-output.path)
         echo "All modules built successfully"

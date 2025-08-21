@@ -79,7 +79,7 @@ spec:
           value: $(params.branch)
         - name: url
           value: $(params.repo-url)
-    
+
     - name: build-apps
       taskRef:
         name: build-apps
@@ -91,7 +91,7 @@ spec:
           value: $(tasks.pull-and-detect.results.apps-to-build)
       runAfter:
         - pull-and-detect
-    
+
     - name: deploy-apps-file-transfer
       taskRef:
         name: remote-scp
@@ -139,7 +139,7 @@ spec:
           value: "$(params.build-time)"
       runAfter:
         - deploy-apps-file-transfer
-    
+
     - name: start-apps-service
       taskRef:
         name: remote-ssh-commands
@@ -167,7 +167,7 @@ spec:
           value: "$(params.build-time)"
       runAfter:
         - deploy-apps-service-control
-    
+
   finally:
     - name: dingtalk-notify
       taskRef:
