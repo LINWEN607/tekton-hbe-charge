@@ -27,7 +27,7 @@ spec:
           params:
             - name: filter
               value: |
-                (body.project.name == "my-project") &&
+                (body.project.name == "hbe-charge") &&
                 (
                   body.ref == "refs/heads/dev" ||
                   body.ref == "refs/heads/release" ||

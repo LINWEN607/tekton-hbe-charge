@@ -17,3 +17,15 @@ spec:
       value: $(body.commits[0].message)
     - name: commit-id
       value: $(body.commits[0].id)
+    - name: project-name
+      value: $(body.project.name)
+    - name: target-branch
+      value: $(body.ref.split('/')[2])
+    - name: build-user
+      value: $(body.user_username)
+    - name: git-url
+      value: $(body.project.git_http_url)
+    - name: git-commit
+      value: $(body.after)
+    - name: build-time
+      value: $(body.commits[0].timestamp)
