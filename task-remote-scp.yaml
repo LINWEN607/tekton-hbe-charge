@@ -159,8 +159,9 @@ spec:
           exit 1
         fi
 
-        # Fix SSH key permissions to avoid "too open" warning
-        chmod 600 "$(workspaces.credentials.path)/$FINAL_KEY_FILE"
+        # Fix SSH key permissions by copying to a temporary file
+        cp "$(workspaces.credentials.path)/$FINAL_KEY_FILE" /tmp/temp_key
+        chmod 600 /tmp/temp_key
 
         APPS=$(params.APPS_TO_BUILD)
 
@@ -189,8 +190,9 @@ spec:
             # This requires additional SSH steps, handled in remote-ssh-commands task
           fi
           
-          # Transfer files using standard scp command
-          scp -i "$(workspaces.credentials.path)/$FINAL_KEY_FILE" -P "$PORT" -o StrictHostKeyChecking=no "$(params.LOCAL_PATH)/$app" "$(params.USERNAME)@$HOST:$REMOTE_PATH"
+          # Transfer files using standard scp command with temporary key file
+          scp -i /tmp/temp_key -P "$PORT" -o StrictHostKeyChecking=no "$(params.LOCAL_PATH)/$app" "$(params.USERNAME)@$HOST:$REMOTE_PATH"
         done < /tmp/apps.txt
 
-        rm /tmp/apps.txt
+        # Clean up temporary files
+        rm -f /tmp/temp_key /tmp/apps.txt

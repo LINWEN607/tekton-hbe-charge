@@ -68,6 +68,10 @@ spec:
         #!/bin/sh
         set -e
 
+        # Install required packages
+        echo "Installing required packages..."
+        apk add --no-cache curl openssl
+
         echo "Debug: Checking environment variables"
         echo "WEBHOOK_URL: ${WEBHOOK_URL}"
         echo "SECRET_TOKEN: ${SECRET_TOKEN}"
