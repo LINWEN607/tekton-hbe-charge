@@ -76,6 +76,15 @@ spec:
         ls -la "$(workspaces.credentials.path)/"
         echo "Debug: TARGET_BRANCH param value: $(params.TARGET_BRANCH)"
         
+        # Extract branch name from full ref if needed
+        BRANCH_NAME="$(params.TARGET_BRANCH)"
+        case "$BRANCH_NAME" in
+          refs/heads/*)
+            BRANCH_NAME="${BRANCH_NAME#refs/heads/}"
+            echo "Debug: Extracted branch name: $BRANCH_NAME"
+            ;;
+        esac
+        
         # Perform backup if enabled
         if [ "$(params.ENABLE_BACKUP)" = "true" ] && [ -n "$(params.APPS_TO_BUILD)" ]; then
           echo "Setting up backup functionality..."
@@ -84,7 +93,7 @@ spec:
         fi
 
         # Set deployment configuration based on branch
-        case "$(params.TARGET_BRANCH)" in
+        case "$BRANCH_NAME" in
           "dev")
             HOST="192.168.29.50"
             REMOTE_BASE_PATH="/usr/local/www/go/$(params.PROJECT_NAME)"
@@ -108,7 +117,7 @@ spec:
             if [ -n "$(params.HOST)" ]; then
               HOST="$(params.HOST)"
             else
-              echo "Error: No deployment configuration for branch $(params.TARGET_BRANCH) and no HOST provided"
+              echo "Error: No deployment configuration for branch $BRANCH_NAME and no HOST provided"
               exit 1
             fi
             ;;
@@ -126,7 +135,7 @@ spec:
           PORT="22"
         fi
         
-        echo "Debug: TARGET_BRANCH=$(params.TARGET_BRANCH)"
+        echo "Debug: BRANCH_NAME=$BRANCH_NAME"
         echo "Debug: Selected HOST=$HOST"
         echo "Debug: Selected PORT=$PORT"
         echo "Debug: Selected KEY_FILE=$KEY_FILE"

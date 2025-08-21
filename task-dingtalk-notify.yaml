@@ -50,10 +50,10 @@ spec:
         #!/bin/sh
         set -e
         
-        # Install openssl if not present
+        # Install openssl if not present (Alpine Linux)
         if ! command -v openssl >/dev/null 2>&1; then
           echo "Installing openssl..."
-          apt-get update && apt-get install -y openssl
+          apk add --no-cache openssl
         fi
         
         STATUS="$(params.status)"

@@ -36,7 +36,7 @@ spec:
     - name: target-branch
       type: string
       description: Target branch for deployment
-      default: "main"
+      default: "dev"
     - name: build-user
       type: string
       description: User who triggered the build
@@ -106,7 +106,7 @@ spec:
           workspace: credentials
       params:
         - name: TARGET_BRANCH
-          value: "$(params.branch)"
+          value: "$(params.target-branch)"
         - name: APPS_TO_BUILD
           value: "$(tasks.pull-and-detect.results.apps-to-build)"
         - name: PROJECT_NAME
@@ -124,7 +124,7 @@ spec:
           workspace: credentials
       params:
         - name: TARGET_BRANCH
-          value: "$(params.branch)"
+          value: "$(params.target-branch)"
         - name: OPERATION
           value: "deploy"
         - name: APPS_TO_BUILD
@@ -152,7 +152,7 @@ spec:
           workspace: credentials
       params:
         - name: TARGET_BRANCH
-          value: "$(params.branch)"
+          value: "$(params.target-branch)"
         - name: OPERATION
           value: "start-service"
         - name: APPS_TO_BUILD
