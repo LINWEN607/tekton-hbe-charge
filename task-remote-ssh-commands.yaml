@@ -98,7 +98,7 @@ spec:
       default: ""
   steps:
     - name: ssh
-      image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/ghcr.io/appleboy/drone-ssh:1.7.7
+      image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/linuxserver/openssh-server:version-9.7_p1-r4
       workingDir: $(workspaces.credentials.path)
       env:
         - name: LC_ALL
