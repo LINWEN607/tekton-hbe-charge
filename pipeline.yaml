@@ -70,6 +70,7 @@ spec:
       default: ""
   workspaces:
     - name: shared-workspace
+    - name: credentials
   tasks:
     - name: pull-and-detect
       taskRef:
@@ -102,7 +103,7 @@ spec:
         - name: storage
           workspace: shared-workspace
         - name: credentials
-          workspace: shared-workspace
+          workspace: credentials
       params:
         - name: TARGET_BRANCH
           value: "$(params.target-branch)"
@@ -120,7 +121,7 @@ spec:
         name: remote-ssh-commands
       workspaces:
         - name: credentials
-          workspace: shared-workspace
+          workspace: credentials
       params:
         - name: TARGET_BRANCH
           value: "$(params.target-branch)"
@@ -156,7 +157,7 @@ spec:
         name: remote-ssh-commands
       workspaces:
         - name: credentials
-          workspace: shared-workspace
+          workspace: credentials
       params:
         - name: TARGET_BRANCH
           value: "$(params.target-branch)"

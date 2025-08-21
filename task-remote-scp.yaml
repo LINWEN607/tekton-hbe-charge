@@ -68,9 +68,13 @@ spec:
 
         # Debug information
         echo "Debug: Current working directory: $(pwd)"
+        echo "Debug: Storage workspace path: $(workspaces.storage.path)"
+        echo "Debug: Storage workspace contents:"
+        ls -la "$(workspaces.storage.path)/"
         echo "Debug: Credentials workspace path: $(workspaces.credentials.path)"
         echo "Debug: Credentials workspace contents:"
         ls -la "$(workspaces.credentials.path)/"
+        echo "Debug: TARGET_BRANCH param value: $(params.TARGET_BRANCH)"
         
         # Perform backup if enabled
         if [ "$(params.ENABLE_BACKUP)" = "true" ] && [ -n "$(params.APPS_TO_BUILD)" ]; then
