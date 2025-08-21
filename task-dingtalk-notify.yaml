@@ -103,8 +103,16 @@ spec:
         
         TIMESTAMP=$(date +"%Y-%m-%d %H:%M:%S")
         
+        # 尝试读取README.MD内容（如果存在）
+        if [ -f "README.MD" ]; then
+          README_CONTENT=$(cat README.MD)
+          README_PREVIEW="## 项目说明\n\n\${README_CONTENT}\n\n"
+        else
+          README_PREVIEW=""
+        fi
+        
         # 构建钉钉消息内容，使用引号包围变量以避免特殊字符问题
-        MESSAGE="### $STATUS_TEXT\n\n- **项目名称**：$PROJECT_NAME\n- **任务名称**：$JOB_NAME\n- **构建服务**：$APPS_TO_BUILD\n- **任务状态**：$STATUS_TEXT\n- **任务持续时间**：$DURATION\n- **Commit ID**：$COMMIT_ID\n- **Commit 信息**：$COMMIT_MESSAGE\n- **修改人**：$COMMIT_AUTHOR\n\n> 构建时间：$TIMESTAMP\n> 构建人：$BUILD_USER\n\n**操作建议**："
+        MESSAGE="### $STATUS_TEXT\n\n- **项目名称**：$PROJECT_NAME\n- **任务名称**：$JOB_NAME\n- **构建服务**：$APPS_TO_BUILD\n- **任务状态**：$STATUS_TEXT\n- **任务持续时间**：$DURATION\n- **Commit ID**：$COMMIT_ID\n- **Commit 信息**：$COMMIT_MESSAGE\n- **修改人**：$COMMIT_AUTHOR\n\n> 构建时间：$TIMESTAMP\n> 构建人：$BUILD_USER\n\n\${README_PREVIEW}\n\n**操作建议**："
         
         # 添加特定状态的操作建议
         case $STATUS in

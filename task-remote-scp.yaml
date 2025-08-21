@@ -79,16 +79,19 @@ spec:
             HOST="192.168.29.50"
             REMOTE_BASE_PATH="/usr/local/www/go/$(params.PROJECT_NAME)"
             PORT="22"
+            KEY_FILE="dev-ssh-key"
             ;;
           "main")
             HOST="192.168.0.210"
             REMOTE_BASE_PATH="/usr/local/www/go/src/$(params.PROJECT_NAME)"
             PORT="22"
+            KEY_FILE="main-ssh-key"
             ;;
           "release")
             HOST="120.77.170.190"
             REMOTE_BASE_PATH="/usr/local/www/go/src/$(params.PROJECT_NAME)"
             PORT="22"
+            KEY_FILE="release-ssh-key"
             ;;
           *)
             # Use provided parameters if branch doesn't match
@@ -111,6 +114,11 @@ spec:
         elif [ -z "$PORT" ]; then
           # Default port if not set
           PORT="22"
+        fi
+        
+        # If KEY_FILE is not set, use default key file
+        if [ -z "$KEY_FILE" ]; then
+          KEY_FILE="privatekey"
         fi
         
         APPS=$(params.APPS_TO_BUILD)
@@ -141,7 +149,7 @@ spec:
           fi
           
           # Transfer files using drone-scp for this specific app
-          drone-scp --host "$HOST" --port "$PORT" --username "$(params.USERNAME)" --key-path "$(workspaces.credentials.path)/id_rsa" --target "$REMOTE_PATH" --source "$(params.LOCAL_PATH)/$app"
+          drone-scp --host "$HOST" --port "$PORT" --username "$(params.USERNAME)" --key-path "$(workspaces.credentials.path)/$KEY_FILE" --target "$REMOTE_PATH" --source "$(params.LOCAL_PATH)/$app"
         done < /tmp/apps.txt
         
         rm /tmp/apps.txt

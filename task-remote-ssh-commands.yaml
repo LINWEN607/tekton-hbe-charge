@@ -103,7 +103,12 @@ spec:
       script: |
         export script="$(params.SSH_SCRIPT)"
         cmd=""
-        [[ -f ./privatekey ]] && cmd="$cmd -i ./privatekey"
+        # Use branch-specific key file if available, otherwise use default
+        if [ -f "./$KEY_FILE" ]; then
+          cmd="$cmd -i ./$KEY_FILE"
+        elif [ -f ./privatekey ]; then
+          cmd="$cmd -i ./privatekey"
+        fi
         [[ -f ./password ]] && cmd="$cmd -P $(cat ./password)"
         [[ -f ./passphrase ]] && cmd="$cmd --ssh-passphrase $(cat ./passphrase)"
         [[ -f ./fingerprint ]] && cmd="$cmd --fingerprint $(cat ./fingerprint)"
@@ -116,16 +121,19 @@ spec:
             HOST="192.168.29.50"
             REMOTE_BASE_PATH="/usr/local/www/go/$(params.PROJECT_NAME)"
             PORT="22"
+            KEY_FILE="dev-ssh-key"
             ;;
           "main")
             HOST="192.168.0.210"
             REMOTE_BASE_PATH="/usr/local/www/go/src/$(params.PROJECT_NAME)"
             PORT="22"
+            KEY_FILE="main-ssh-key"
             ;;
           "release")
             HOST="120.77.170.190"
             REMOTE_BASE_PATH="/usr/local/www/go/src/$(params.PROJECT_NAME)"
             PORT="22"
+            KEY_FILE="release-ssh-key"
             ;;
           *)
             # Use provided parameters if branch doesn't match
@@ -149,6 +157,11 @@ spec:
         elif [ -z "$PORT" ]; then
           # Default port if not set
           PORT="22"
+        fi
+
+        # If KEY_FILE is not set, use default key file
+        if [ -z "$KEY_FILE" ]; then
+          KEY_FILE="privatekey"
         fi
 
         APPS=$(params.APPS_TO_BUILD)
@@ -239,7 +252,7 @@ spec:
               drone-ssh -H $HOST -p $PORT -u $(params.USERNAME) -s "$ssh_cmd" $cmd
               
               # Transfer metadata file to remote server and append to existing meta.log
-              cat /tmp/meta.log | ssh -o StrictHostKeyChecking=no -i ./privatekey $(params.USERNAME)@$HOST -p $PORT "cat >> $FULL_REMOTE_PATH/meta.log"
+              cat /tmp/meta.log | ssh -o StrictHostKeyChecking=no -i ./$KEY_FILE $(params.USERNAME)@$HOST -p $PORT "cat >> $FULL_REMOTE_PATH/meta.log"
               echo "Meta file updated for app $app"
               ;;
               
