@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  dingding_notifier:
+    build: .
+    environment:
+      - WEBHOOK_URL=https://oapi.dingtalk.com/robot/send?access_token=test_token
+      - SECRET_TOKEN=test_secret
+      - STATUS=Succeeded
+      - PROJECT_NAME=hbe-charge
+      - JOB_NAME=hbe-charge-pipeline
+      - APPS_TO_BUILD=backend
+      - COMMIT_ID=abc123
+      - COMMIT_MESSAGE=Test commit
+      - COMMIT_AUTHOR=lins
+      - DURATION=5m
+      - BUILD_USER=tekton

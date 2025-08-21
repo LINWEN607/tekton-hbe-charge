@@ -14,8 +14,8 @@ import (
 )
 
 type MarkdownMessage struct {
-	MsgType    string `json:"msgtype"`
-	Markdown   struct {
+	MsgType  string `json:"msgtype"`
+	Markdown struct {
 		Title string `json:"title"`
 		Text  string `json:"text"`
 	} `json:"markdown"`
@@ -30,37 +30,44 @@ func main() {
 	webhookURL := os.Getenv("WEBHOOK_URL")
 	secretToken := os.Getenv("SECRET_TOKEN")
 
-	if webhookURL == "" || secretToken == "" {
-		panic("Missing required environment variables: WEBHOOK_URL and SECRET_TOKEN")
+	if webhookURL == "" {
+		fmt.Println("Missing required environment variable: WEBHOOK_URL")
+		os.Exit(1)
+	}
+
+	if secretToken == "" {
+		fmt.Println("Missing required environment variable: SECRET_TOKEN")
+		os.Exit(1)
 	}
 
 	// 从环境变量读取所有参数
 	params := map[string]string{
-		"status":          os.Getenv("STATUS"),
-		"project-name":    os.Getenv("PROJECT_NAME"),
-		"job-name":        os.Getenv("JOB_NAME"),
-		"apps-to-build":   os.Getenv("APPS_TO_BUILD"),
-		"commit-id":       os.Getenv("COMMIT_ID"),
-		"commit-message":  os.Getenv("COMMIT_MESSAGE"),
-		"commit-author":   os.Getenv("COMMIT_AUTHOR"),
-		"duration":        os.Getenv("DURATION"),
-		"build-user":      os.Getenv("BUILD_USER"),
+		"STATUS":        os.Getenv("STATUS"),
+		"PROJECT_NAME":  os.Getenv("PROJECT_NAME"),
+		"JOB_NAME":      os.Getenv("JOB_NAME"),
+		"APPS_TO_BUILD": os.Getenv("APPS_TO_BUILD"),
+		"COMMIT_ID":     os.Getenv("COMMIT_ID"),
+		"COMMIT_MESSAGE": os.Getenv("COMMIT_MESSAGE"),
+		"COMMIT_AUTHOR": os.Getenv("COMMIT_AUTHOR"),
+		"DURATION":      os.Getenv("DURATION"),
+		"BUILD_USER":    os.Getenv("BUILD_USER"),
 	}
 
 	// 检查必填参数是否存在
-	if params["status"] == "" {
-		panic("Missing required parameter: STATUS")
+	if params["STATUS"] == "" {
+		fmt.Println("Missing required parameter: STATUS")
+		os.Exit(1)
 	}
 
 	// 构造消息内容
 	message := buildMessage(params)
 	phoneNumbers := map[string]string{
-		"lins":     "13612373427",
-		"dlcios":   "13048932770",
-		"wangwu":   "13700137000",
-		"linwen":   "18888888888",
+		"lins":   "13612373427",
+		"dlcios": "13048932770",
+		"wangwu": "13700137000",
+		"linwen": "18888888888",
 	}
-	phoneNumber, exists := phoneNumbers[params["commit-author"]]
+	phoneNumber, exists := phoneNumbers[params["COMMIT_AUTHOR"]]
 
 	// 生成签名并发送请求
 	timestamp := time.Now().UnixNano() / 1e6 // 13位毫秒时间戳
@@ -70,20 +77,26 @@ func main() {
 	webhookURLWithSign := fmt.Sprintf("%s&timestamp=%d&sign=%s", webhookURL, timestamp, url.QueryEscape(signature))
 
 	// 发送请求
-	sendMessage(webhookURLWithSign, message, phoneNumber)
+	err := sendMessage(webhookURLWithSign, message, phoneNumber)
+	if err != nil {
+		fmt.Printf("Failed to send message: %v\n", err)
+		os.Exit(1)
+	}
+	
+	fmt.Println("Message sent successfully")
 }
 
 // 构造Markdown消息内容
 func buildMessage(params map[string]string) MarkdownMessage {
-	status := params["status"]
-	projectName := params["project-name"]
-	jobName := params["job-name"]
-	appsToBuild := params["apps-to-build"]
-	commitID := params["commit-id"]
-	commitMessage := params["commit-message"]
-	commitAuthor := params["commit-author"]
-	duration := params["duration"]
-	buildUser := params["build-user"]
+	status := params["STATUS"]
+	projectName := params["PROJECT_NAME"]
+	jobName := params["JOB_NAME"]
+	appsToBuild := params["APPS_TO_BUILD"]
+	commitID := params["COMMIT_ID"]
+	commitMessage := params["COMMIT_MESSAGE"]
+	commitAuthor := params["COMMIT_AUTHOR"]
+	duration := params["DURATION"]
+	buildUser := params["BUILD_USER"]
 	timestamp := time.Now().Format("2006-01-02 15:04:05")
 
 	var title, statusText, messageContent string
@@ -114,12 +127,12 @@ func buildMessage(params map[string]string) MarkdownMessage {
 	return MarkdownMessage{
 		MsgType: "markdown",
 		Markdown: struct {
-			Title string "json:\"title\""
-			Text  string "json:\"text\""
+			Title string `json:"title"`
+			Text  string `json:"text"`
 		}{Title: title, Text: messageContent},
 		At: struct {
-			AtMobiles []string "json:\"atMobiles\""
-			IsAtAll   bool     "json:\"isAtAll\""
+			AtMobiles []string `json:"atMobiles"`
+			IsAtAll   bool     `json:"isAtAll"`
 		}{AtMobiles: []string{}, IsAtAll: false},
 	}
 }
@@ -130,13 +143,11 @@ func generateSignature(timestamp int64, secret string) string {
 	h := hmac.New(sha256.New, []byte(secret))
 	h.Write([]byte(stringToSign))
 	signature := base64.StdEncoding.EncodeToString(h.Sum(nil))
-	// URL编码
-	encodedSignature := url.QueryEscape(signature)
-	return encodedSignature
+	return signature
 }
 
 // 发送消息
-func sendMessage(webhookURL string, message MarkdownMessage, phoneNumber string) {
+func sendMessage(webhookURL string, message MarkdownMessage, phoneNumber string) error {
 	if phoneNumber != "" {
 		message.At.AtMobiles = append(message.At.AtMobiles, phoneNumber)
 		message.At.IsAtAll = false
@@ -144,15 +155,20 @@ func sendMessage(webhookURL string, message MarkdownMessage, phoneNumber string)
 		message.At.IsAtAll = false
 	}
 
-	jsonData, _ := json.Marshal(message)
+	jsonData, err := json.Marshal(message)
+	if err != nil {
+		return fmt.Errorf("failed to marshal message: %v", err)
+	}
 
 	resp, err := http.Post(webhookURL, "application/json", strings.NewReader(string(jsonData)))
 	if err != nil {
-		panic(fmt.Sprintf("Failed to send message: %v", err))
+		return fmt.Errorf("failed to send request: %v", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		panic(fmt.Sprintf("Failed to send message, status code: %d", resp.StatusCode))
+		return fmt.Errorf("failed to send message, status code: %d", resp.StatusCode)
 	}
+	
+	return nil
 }

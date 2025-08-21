@@ -60,11 +60,6 @@ spec:
   steps:
     - name: put
       image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/appleboy/drone-scp:1.6.14
-      env:
-        - name: LC_ALL
-          value: C
-        - name: LANG
-          value: C
       script: |
         #!/bin/sh
         set -e
@@ -80,7 +75,7 @@ spec:
         echo "Debug: Credentials workspace contents:"
         ls -la "$(workspaces.credentials.path)/"
         echo "Debug: TARGET_BRANCH param value: $(params.TARGET_BRANCH)"
-        
+
         # Extract branch name from full ref if needed
         BRANCH_NAME="$(params.TARGET_BRANCH)"
         case "$BRANCH_NAME" in
@@ -89,7 +84,7 @@ spec:
             echo "Debug: Extracted branch name: $BRANCH_NAME"
             ;;
         esac
-        
+
         # Perform backup if enabled
         if [ "$(params.ENABLE_BACKUP)" = "true" ] && [ -n "$(params.APPS_TO_BUILD)" ]; then
           echo "Setting up backup functionality..."
@@ -127,24 +122,24 @@ spec:
             fi
             ;;
         esac
-        
+
         # Override with explicit parameters if provided
         if [ -n "$(params.HOST)" ]; then
           HOST="$(params.HOST)"
         fi
-        
+
         if [ -n "$(params.PORT)" ]; then
           PORT="$(params.PORT)"
         elif [ -z "$PORT" ]; then
           # Default port if not set
           PORT="22"
         fi
-        
+
         echo "Debug: BRANCH_NAME=$BRANCH_NAME"
         echo "Debug: Selected HOST=$HOST"
         echo "Debug: Selected PORT=$PORT"
         echo "Debug: Selected KEY_FILE=$KEY_FILE"
-        
+
         # Check if branch-specific key file exists, otherwise use default
         if [ -n "$KEY_FILE" ] && [ -f "$(workspaces.credentials.path)/$KEY_FILE" ]; then
           FINAL_KEY_FILE="$KEY_FILE"
@@ -158,15 +153,15 @@ spec:
           ls -la "$(workspaces.credentials.path)/"
           exit 1
         fi
-        
+
         APPS=$(params.APPS_TO_BUILD)
-        
+
         # If no apps to build, exit successfully
         if [ -z "$APPS" ]; then
           echo "No apps to deploy"
           exit 0
         fi
-        
+
         # Process each app in the list
         echo "$APPS" | tr ',' '\n' > /tmp/apps.txt
         while IFS= read -r app; do
@@ -189,5 +184,5 @@ spec:
           # Transfer files using drone-scp for this specific app
           drone-scp --host "$HOST" --port "$PORT" --username "$(params.USERNAME)" --key-path "$(workspaces.credentials.path)/$FINAL_KEY_FILE" --target "$REMOTE_PATH" --source "$(params.LOCAL_PATH)/$app"
         done < /tmp/apps.txt
-        
+
         rm /tmp/apps.txt
