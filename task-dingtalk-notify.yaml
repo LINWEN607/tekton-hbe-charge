@@ -185,7 +185,7 @@ spec:
 
         # 计算签名并发送请求
         # 使用13位毫秒时间戳
-        TIMESTAMP_MS=$(date +%s000)
+        TIMESTAMP_MS=$(date +%s%3N)
         echo "TIMESTAMP_MS: $TIMESTAMP_MS"
         
         SIGN_STRING="$TIMESTAMP_MS\n$SECRET_TOKEN"

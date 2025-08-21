@@ -190,8 +190,15 @@ spec:
             # This requires additional SSH steps, handled in remote-ssh-commands task
           fi
           
+          # Check if the local file/directory exists
+          LOCAL_SOURCE="$(params.LOCAL_PATH)/$app"
+          if [ ! -e "$LOCAL_SOURCE" ]; then
+            echo "Error: Local source $LOCAL_SOURCE does not exist"
+            exit 1
+          fi
+          
           # Transfer files using standard scp command with temporary key file
-          scp -i /tmp/temp_key -P "$PORT" -o StrictHostKeyChecking=no "$(params.LOCAL_PATH)/$app" "$(params.USERNAME)@$HOST:$REMOTE_PATH"
+          scp -i /tmp/temp_key -P "$PORT" -o StrictHostKeyChecking=no -r "$LOCAL_SOURCE" "$(params.USERNAME)@$HOST:$REMOTE_PATH"
         done < /tmp/apps.txt
 
         # Clean up temporary files
