@@ -159,6 +159,9 @@ spec:
           exit 1
         fi
 
+        # Fix SSH key permissions to avoid "too open" warning
+        chmod 600 "$(workspaces.credentials.path)/$FINAL_KEY_FILE"
+
         APPS=$(params.APPS_TO_BUILD)
 
         # If no apps to build, exit successfully
