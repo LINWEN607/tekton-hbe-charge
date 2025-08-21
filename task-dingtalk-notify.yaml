@@ -84,18 +84,6 @@ spec:
           exit 1
         fi
 
-        STATUS="$(params.status)"
-        PROJECT_NAME="$(params.project-name)"
-        JOB_NAME="$(params.job-name)"
-        APPS_TO_BUILD="$(params.apps-to-build)"
-        COMMIT_ID="$(params.commit-id)"
-        COMMIT_MESSAGE="$(params.commit-message)"
-        COMMIT_AUTHOR="$(params.commit-author)"
-        DURATION="$(params.duration)"
-        BUILD_USER="$(params.build-user)"
-        WEBHOOK_URL="${WEBHOOK_URL}"
-        SECRET_TOKEN="${SECRET_TOKEN:-""}"
-
         echo "Debug: All parameters extracted successfully"
         echo "STATUS: $STATUS"
         echo "PROJECT_NAME: $PROJECT_NAME"
@@ -171,13 +159,11 @@ spec:
 
         # 构建JSON数据，使用引号包围变量以避免特殊字符问题
         JSON_DATA="{\"msgtype\": \"markdown\", \"markdown\": {\"title\": \"$TITLE\", \"text\": \"$MESSAGE\"}"
-
+        
         # 添加@功能
-        if [ -n "$PHONE_NUMBER" ]; then
-          JSON_DATA="$JSON_DATA, \"at\": {\"atMobiles\": [\"$PHONE_NUMBER\"], \"isAtAll\": false}"
+        if [ -n \"$PHONE_NUMBER\" ]; then
+          JSON_DATA=\"$JSON_DATA, \\\"at\\\": {\\\"atMobiles\\\": [\\\"$PHONE_NUMBER\\\"], \\\"isAtAll\\\": false}\"
         fi
-
-        JSON_DATA="$JSON_DATA}"
 
         echo "JSON_DATA: $JSON_DATA"
 
@@ -189,7 +175,7 @@ spec:
         SIGN_STRING="$TIMESTAMP_MS\n$SECRET_TOKEN"
         echo "SIGN_STRING: $SIGN_STRING"
         
-        SIGNATURE=$(printf "%s" "$SIGN_STRING" | openssl dgst -sha256 -hmac "$SECRET_TOKEN" -binary | base64 | sed 's/+/%2B/g' | sed 's/\//%2F/g' | sed 's/=/%3D/g')
+        SIGNATURE=$(printf "%s" "$SIGN_STRING" | openssl dgst -sha256 -hmac "$SECRET_TOKEN" -binary | base64)
         echo "SIGNATURE: $SIGNATURE"
         
         WEBHOOK_URL_WITH_SIGN="$WEBHOOK_URL&timestamp=$TIMESTAMP_MS&sign=$SIGNATURE"

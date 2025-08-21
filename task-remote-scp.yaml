@@ -62,9 +62,9 @@ spec:
       image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/linuxserver/openssh-server:version-9.7_p1-r4
       env:
         - name: LC_ALL
-          value: zh_CN.utf8
+          value: C
         - name: LANG
-          value: zh_CN.utf8
+          value: C
       script: |
         #!/bin/sh
         set -e
@@ -186,9 +186,8 @@ spec:
             # This requires additional SSH steps, handled in remote-ssh-commands task
           fi
           
-          # Transfer files using drone-scp for this specific app
-          # Add SSH options to disable locale forwarding
-          drone-scp --host "$HOST" --port "$PORT" --username "$(params.USERNAME)" --key-path "$(workspaces.credentials.path)/$FINAL_KEY_FILE" --target "$REMOTE_PATH" --source "$(params.LOCAL_PATH)/$app" --option "SendEnv LANG LC_*" --option "SetEnv LANG=C LC_ALL=C"
+          # Transfer files using standard scp command
+          scp -i "$(workspaces.credentials.path)/$FINAL_KEY_FILE" -P "$PORT" -o StrictHostKeyChecking=no "$(params.LOCAL_PATH)/$app" "$(params.USERNAME)@$HOST:$REMOTE_PATH"
         done < /tmp/apps.txt
 
         rm /tmp/apps.txt
