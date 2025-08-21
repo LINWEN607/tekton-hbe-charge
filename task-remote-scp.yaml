@@ -22,25 +22,28 @@ spec:
       description: >-
         External storage
   params:
+    - name: TARGET_BRANCH
+      type: string
+      description: Target branch for deployment (dev/main/release)
+      default: "main"
     - name: HOST
       type: string
       description: Remote host to connect
+      default: ""
     - name: USERNAME
       type: string
       description: SSH username
+      default: "root"
     - name: PORT
       type: string
-      description: SSH port, default is 22
-      default: "22"
-    - name: TO_PATH
-      type: string
-      description: upload to path
+      description: SSH port
+      default: ""
     - name: LOCAL_PATH
       type: string
       description: local path
-    - name: APP_NAME
+    - name: APPS_TO_BUILD
       type: string
-      description: Application name for backup and deployment
+      description: Comma-separated list of apps to build
       default: ""
     - name: BACKUP_PATH
       type: string
@@ -64,11 +67,81 @@ spec:
         cd "$(workspaces.storage.path)" || exit
 
         # Perform backup if enabled
-        if [ "$(params.ENABLE_BACKUP)" = "true" ] && [ -n "$(params.APP_NAME)" ]; then
+        if [ "$(params.ENABLE_BACKUP)" = "true" ] && [ -n "$(params.APPS_TO_BUILD)" ]; then
           echo "Setting up backup functionality..."
           # We'll use SSH to perform backup operations on remote server
           # This requires additional SSH steps, handled in remote-ssh-commands task
         fi
 
-        # Transfer files using drone-scp
-        drone-scp --host "$(params.HOST)" --port "$(params.PORT)" --username "$(params.USERNAME)" --key-path "$(workspaces.credentials.path)/id_rsa" --target "$(params.TO_PATH)" --source "$(params.LOCAL_PATH)"
+        # Set deployment configuration based on branch
+        case "$(params.TARGET_BRANCH)" in
+          "dev")
+            HOST="192.168.29.50"
+            REMOTE_BASE_PATH="/usr/local/www/go/$(params.PROJECT_NAME)"
+            PORT="22"
+            ;;
+          "main")
+            HOST="192.168.0.210"
+            REMOTE_BASE_PATH="/usr/local/www/go/src/$(params.PROJECT_NAME)"
+            PORT="22"
+            ;;
+          "release")
+            HOST="120.77.170.190"
+            REMOTE_BASE_PATH="/usr/local/www/go/src/$(params.PROJECT_NAME)"
+            PORT="22"
+            ;;
+          *)
+            # Use provided parameters if branch doesn't match
+            if [ -n "$(params.HOST)" ]; then
+              HOST="$(params.HOST)"
+            else
+              echo "Error: No deployment configuration for branch $(params.TARGET_BRANCH) and no HOST provided"
+              exit 1
+            fi
+            ;;
+        esac
+        
+        # Override with explicit parameters if provided
+        if [ -n "$(params.HOST)" ]; then
+          HOST="$(params.HOST)"
+        fi
+        
+        if [ -n "$(params.PORT)" ]; then
+          PORT="$(params.PORT)"
+        elif [ -z "$PORT" ]; then
+          # Default port if not set
+          PORT="22"
+        fi
+        
+        APPS=$(params.APPS_TO_BUILD)
+        
+        # If no apps to build, exit successfully
+        if [ -z "$APPS" ]; then
+          echo "No apps to deploy"
+          exit 0
+        fi
+        
+        # Process each app in the list
+        echo "$APPS" | tr ',' '\n' > /tmp/apps.txt
+        while IFS= read -r app; do
+          if [ -z "$app" ]; then
+            continue
+          fi
+          
+          # Construct full remote path with app name
+          REMOTE_PATH="$REMOTE_BASE_PATH/app/$app"
+          
+          echo "Deploying app $app to $HOST:$REMOTE_PATH"
+          
+          # Perform backup if enabled
+          if [ "$(params.ENABLE_BACKUP)" = "true" ]; then
+            echo "Setting up backup functionality for $app..."
+            # We'll use SSH to perform backup operations on remote server
+            # This requires additional SSH steps, handled in remote-ssh-commands task
+          fi
+          
+          # Transfer files using drone-scp for this specific app
+          drone-scp --host "$HOST" --port "$PORT" --username "$(params.USERNAME)" --key-path "$(workspaces.credentials.path)/id_rsa" --target "$REMOTE_PATH" --source "$(params.LOCAL_PATH)/$app"
+        done < /tmp/apps.txt
+        
+        rm /tmp/apps.txt

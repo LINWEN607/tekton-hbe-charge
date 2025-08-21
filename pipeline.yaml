@@ -114,7 +114,7 @@ spec:
           value: "/usr/local/www/go/src/hbe-charge/app"
         - name: LOCAL_PATH
           value: "app"
-        - name: APP_NAME
+        - name: APPS_TO_BUILD
           value: "$(tasks.pull-and-detect.results.apps-to-build)"
         - name: PROJECT_NAME
           value: "$(params.project-name)"
@@ -134,9 +134,11 @@ spec:
           value: "root"
         - name: PORT
           value: "22"
+        - name: SSH_SCRIPT
+          value: ""
         - name: OPERATION
           value: "deploy"
-        - name: APP_NAME
+        - name: APPS_TO_BUILD
           value: "$(tasks.pull-and-detect.results.apps-to-build)"
         - name: REMOTE_PATH
           value: "/usr/local/www/go/src/hbe-charge/app"
@@ -166,9 +168,11 @@ spec:
           value: "root"
         - name: PORT
           value: "22"
+        - name: SSH_SCRIPT
+          value: ""
         - name: OPERATION
           value: "start-service"
-        - name: APP_NAME
+        - name: APPS_TO_BUILD
           value: "$(tasks.pull-and-detect.results.apps-to-build)"
         - name: REMOTE_PATH
           value: "/usr/local/www/go/src/hbe-charge/app"
