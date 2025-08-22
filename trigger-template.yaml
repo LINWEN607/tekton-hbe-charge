@@ -5,7 +5,7 @@ metadata:
   namespace: cicd
 spec:
   params:
-    - name: git-branch
+    - name: branch
       description: Git branch name
       default: "main"
     - name: git-repo-url
