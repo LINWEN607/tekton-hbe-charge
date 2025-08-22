@@ -56,8 +56,6 @@ spec:
           value: "$(params.commit-id)"
         - name: project-name
           value: "$(params.project-name)"
-      runAfter:
-        - git-clone
 
     - name: build-apps
       taskRef:
