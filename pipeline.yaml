@@ -57,6 +57,23 @@ spec:
     - name: shared-workspace
     - name: credentials
   tasks:
+    - name: debug-params
+      taskRef:
+        name: debug-params
+      params:
+        - name: branch
+          value: "$(params.branch)"
+        - name: repo-url
+          value: "$(params.repo-url)"
+        - name: commit-id
+          value: "$(params.commit-id)"
+        - name: commit-author
+          value: "$(params.commit-author)"
+        - name: commit-message
+          value: "$(params.commit-message)"
+        - name: project-name
+          value: "$(params.project-name)"
+
     - name: pull-and-detect
       taskRef:
         name: pull-and-detect
@@ -68,6 +85,8 @@ spec:
           value: "$(params.branch)"
         - name: url
           value: "$(params.repo-url)"
+      runAfter:
+        - debug-params
 
     - name: build-apps
       taskRef:

@@ -41,7 +41,6 @@ spec:
         #!/bin/sh
         set -e
 
-
         APPS=$(params.apps-to-build)
         TARGET_BRANCH=$(params.target-branch)
         PROJECT_NAME=$(params.project-name)
@@ -185,7 +184,7 @@ spec:
             echo "发布日期和时间: $BUILD_TIME_FORMATTED"
             echo "归属的项目: $PROJECT_NAME"
             echo "代码仓库: Not provided"
-            echo "分支: $TARGET_BRANCH"
+            echo "分支: $BRANCH_NAME"
             echo "对应 revision: $GIT_COMMIT"
             echo "二进制文件大小: Not provided"
             echo "二进制文件 hash(sha256): Not provided"
