@@ -41,6 +41,10 @@ spec:
         echo "Branch parameter: $(params.branch)"
         echo "URL parameter: $(params.url)"
         
+        # Extract branch name from full ref if needed
+        BRANCH_NAME=$(echo "$(params.branch)" | sed 's|refs/heads/||')
+        echo "Debug: Extracted branch name: $BRANCH_NAME"
+        
         # Pull code
         git init
         git config --global credential.helper store
@@ -57,14 +61,14 @@ spec:
         fi
 
         # 使用完整克隆而不是浅克隆，确保可以访问完整的Git历史记录
-        echo "Fetching branch: $(params.branch)"
+        echo "Fetching branch: $BRANCH_NAME"
         
         # 首先尝试获取远程分支
-        if git fetch origin $(params.branch); then
-          echo "Successfully fetched remote branch $(params.branch)"
+        if git fetch origin $BRANCH_NAME; then
+          echo "Successfully fetched remote branch $BRANCH_NAME"
           git checkout FETCH_HEAD
         else
-          echo "Failed to fetch remote branch $(params.branch), trying to clone default branch"
+          echo "Failed to fetch remote branch $BRANCH_NAME, trying to clone default branch"
           # 如果获取特定分支失败，则克隆默认分支
           git fetch origin
           # 列出可用的远程分支
@@ -72,8 +76,8 @@ spec:
           git branch -r
           
           # 尝试检出分支，如果失败则列出所有分支
-          if ! git checkout $(params.branch); then
-            echo "Failed to checkout branch $(params.branch)"
+          if ! git checkout $BRANCH_NAME; then
+            echo "Failed to checkout branch $BRANCH_NAME"
             echo "Local branches:"
             git branch -a
             exit 1

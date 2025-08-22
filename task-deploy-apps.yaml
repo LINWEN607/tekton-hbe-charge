@@ -51,15 +51,28 @@ spec:
         GIT_COMMIT=$(params.git-commit)
         COMMIT_MESSAGE=$(params.commit-message)
         BUILD_TIME=$(params.build-time)
+        
+        # Extract branch name from full ref if needed
+        case "$TARGET_BRANCH" in
+          refs/heads/*)
+            BRANCH_NAME="${TARGET_BRANCH#refs/heads/}"
+            echo "Debug: Extracted branch name from full ref: $BRANCH_NAME"
+            ;;
+          *)
+            BRANCH_NAME="$TARGET_BRANCH"
+            echo "Debug: Using branch name as is: $BRANCH_NAME"
+            ;;
+        esac
 
         echo "Debug: APPS=$APPS"
         echo "Debug: TARGET_BRANCH=$TARGET_BRANCH"
+        echo "Debug: BRANCH_NAME=$BRANCH_NAME"
         echo "Debug: PROJECT_NAME=$PROJECT_NAME"
         echo "Debug: GIT_COMMIT=$GIT_COMMIT"
         echo "Debug: BUILD_TIME=$BUILD_TIME"
 
         # Set deployment configuration based on branch
-        case "$TARGET_BRANCH" in
+        case "$BRANCH_NAME" in
           "dev")
             HOST="192.168.29.50"
             REMOTE_BASE_PATH="/usr/local/www/go/$PROJECT_NAME"
@@ -79,7 +92,7 @@ spec:
             KEY_FILE="release-ssh-key"
             ;;
           *)
-            echo "Error: No deployment configuration for branch $TARGET_BRANCH"
+            echo "Error: No deployment configuration for branch $BRANCH_NAME"
             exit 1
             ;;
         esac
