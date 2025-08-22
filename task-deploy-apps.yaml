@@ -41,9 +41,6 @@ spec:
         #!/bin/sh
         set -e
 
-        # Install required packages
-        echo "Installing required packages..."
-        apk add --no-cache curl
 
         APPS=$(params.apps-to-build)
         TARGET_BRANCH=$(params.target-branch)
