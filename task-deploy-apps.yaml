@@ -23,6 +23,9 @@ spec:
     - name: build-time
       type: string
       description: The build time
+    - name: git-url
+      type: string
+      description: Git repository URL
   workspaces:
     - name: source
       description: Source workspace containing built apps
@@ -47,6 +50,7 @@ spec:
         GIT_COMMIT="$(params.git-commit)"
         COMMIT_MESSAGE="$(params.commit-message)"
         BUILD_TIME="$(params.build-time)"
+        GIT_URL="$(params.git-url)"
 
         # Extract branch name from full ref if needed
         case "$TARGET_BRANCH" in
@@ -66,6 +70,7 @@ spec:
         echo "Debug: PROJECT_NAME=$PROJECT_NAME"
         echo "Debug: GIT_COMMIT=$GIT_COMMIT"
         echo "Debug: BUILD_TIME=$BUILD_TIME"
+        echo "Debug: GIT_URL=$GIT_URL"
 
         # Set deployment configuration based on branch
         case "$BRANCH_NAME" in
@@ -116,7 +121,7 @@ spec:
         chmod 600 /tmp/temp_key
 
         # If no apps to build, exit successfully
-        if [ -z "$APPS" ]; ]; then
+        if [ -z "$APPS" ]; then
           echo "No apps to deploy"
           exit 0
         fi
@@ -161,12 +166,24 @@ spec:
             fi
           "
 
-          # 3. Transfer new files
-          echo "Transferring new files for app $app..."
-          echo "Local files to transfer:"
-          ls -la "app/$app/"
-          scp -i /tmp/temp_key -P $PORT -o StrictHostKeyChecking=no -r "app/$app" root@$HOST:$REMOTE_PATH
-          echo "File transfer completed"
+          # 3. Transfer new files - ONLY transfer the main executable file
+          echo "Transferring main executable file for app $app..."
+          if [ -f "app/$app/main" ]; then
+            echo "Local main executable file exists:"
+            ls -la "app/$app/main"
+            
+            # Get file size and hash before transfer
+            FILE_SIZE=$(stat -c%s "app/$app/main")
+            FILE_HASH=$(sha256sum "app/$app/main" | cut -d' ' -f1)
+            echo "File size: $FILE_SIZE bytes"
+            echo "File hash: $FILE_HASH"
+            
+            scp -i /tmp/temp_key -P $PORT -o StrictHostKeyChecking=no "app/$app/main" root@$HOST:$REMOTE_PATH/
+            echo "Main executable file transfer completed"
+          else
+            echo "Error: Main executable file app/$app/main does not exist"
+            exit 1
+          fi
 
           # 4. Start service
           echo "Starting service for app $app..."
@@ -175,14 +192,14 @@ spec:
             systemctl start hbecharge_$app
           "
 
-          # 5. Create or update meta file
+          # 5. Create or update meta file - APPEND to meta.log
           echo "Updating meta file for app $app..."
           TIMESTAMP=$(date "+%Y-%m-%d %H:%M:%S")
           BUILD_TIME_FORMATTED=$(echo $BUILD_TIME | sed 's/_/ /g')
           
           # Create local meta content using printf to avoid issues with special characters in variables
-          printf "# 构建元数据信息\n软件版本号: %s%s\n发布日期和时间: %s\n归属的项目: %s\n代码仓库: Not provided\n分支: %s\n对应 revision: %s\n二进制文件大小: Not provided\n二进制文件 hash(sha256): Not provided\n主要修改描述: %s\n\n构建时间: %s\n构建状态: SUCCESS\n\n" \
-            "$app" "$BUILD_TIME_FORMATTED" "$BUILD_TIME_FORMATTED" "$PROJECT_NAME" "$BRANCH_NAME" "$GIT_COMMIT" "$COMMIT_MESSAGE" "$TIMESTAMP" > /tmp/meta.log
+          printf "# 构建元数据信息\n软件版本号: %s-%s\n发布日期和时间: %s\n归属的项目: %s\n代码仓库: %s\n分支: %s\n对应 revision: %s\n二进制文件大小: %s\n二进制文件 hash(sha256): %s\n主要修改描述: %s\n\n构建时间: %s\n构建状态: SUCCESS\n\n" \
+            "$app" "$BUILD_TIME_FORMATTED" "$BUILD_TIME_FORMATTED" "$PROJECT_NAME" "$GIT_URL" "$BRANCH_NAME" "$GIT_COMMIT" "$FILE_SIZE" "$FILE_HASH" "$COMMIT_MESSAGE" "$BUILD_TIME_FORMATTED" > /tmp/meta.log
           
           echo "Generated meta content:"
           cat /tmp/meta.log

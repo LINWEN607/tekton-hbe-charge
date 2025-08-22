@@ -102,6 +102,8 @@ spec:
           value: "$(params.commit-message)"
         - name: build-time
           value: "$(params.build-time)"
+        - name: git-url
+          value: "$(params.git-url)"
       runAfter:
         - build-apps
   finally:
