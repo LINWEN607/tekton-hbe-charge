@@ -84,6 +84,8 @@ spec:
           value: "$(params.git-commit)"
         - name: commit-message
           value: "$(params.commit-message)"
+        - name: build-time
+          value: "$(params.build-time)"
       runAfter:
         - build-apps
   finally:
