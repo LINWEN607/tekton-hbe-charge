@@ -34,7 +34,7 @@ spec:
       description: User who triggered the build
   steps:
     - name: send-notification
-      image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/xbmlz/sonar-dingtalk-plugin:latest
+      image: docker.io/library/deploy-apps:latest
       env:
         - name: WEBHOOK_URL
           valueFrom:
@@ -67,13 +67,6 @@ spec:
       script: |
         #!/bin/sh
         set -e
-
-        # 设置中国时区
-        export TZ='Asia/Shanghai'
-
-        # 安装依赖
-        echo "Installing required packages..."
-        apk add --no-cache curl openssl
 
         echo "Debug: Checking environment variables"
         echo "WEBHOOK_URL: ${WEBHOOK_URL}"
