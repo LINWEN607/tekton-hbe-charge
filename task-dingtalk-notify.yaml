@@ -68,7 +68,7 @@ spec:
         #!/bin/sh
         set -e
 
-        # Install required packages
+        # 安装依赖
         echo "Installing required packages..."
         apk add --no-cache curl openssl
 
@@ -76,29 +76,28 @@ spec:
         echo "WEBHOOK_URL: ${WEBHOOK_URL}"
         echo "SECRET_TOKEN: ${SECRET_TOKEN}"
         echo "STATUS: ${STATUS}"
-        
-        # Check if required variables are set
+
+        # 验证关键参数是否存在
         if [ -z "${WEBHOOK_URL}" ]; then
           echo "Error: WEBHOOK_URL is not set"
           exit 1
         fi
-        
+
         if [ -z "${SECRET_TOKEN}" ]; then
           echo "Error: SECRET_TOKEN is not set"
           exit 1
         fi
 
-        STATUS="$(params.status)"
-        PROJECT_NAME="$(params.project-name)"
-        JOB_NAME="$(params.job-name)"
-        APPS_TO_BUILD="$(params.apps-to-build)"
-        COMMIT_ID="$(params.commit-id)"
-        COMMIT_MESSAGE="$(params.commit-message)"
-        COMMIT_AUTHOR="$(params.commit-author)"
-        DURATION="$(params.duration)"
-        BUILD_USER="$(params.build-user)"
-        WEBHOOK_URL="${WEBHOOK_URL}"
-        SECRET_TOKEN="${SECRET_TOKEN:-""}"
+        # 直接使用注入的环境变量（无需重复赋值）
+        STATUS="$STATUS"
+        PROJECT_NAME="$PROJECT_NAME"
+        JOB_NAME="$JOB_NAME"
+        APPS_TO_BUILD="$APPS_TO_BUILD"
+        COMMIT_ID="$COMMIT_ID"
+        COMMIT_MESSAGE="$COMMIT_MESSAGE"
+        COMMIT_AUTHOR="$COMMIT_AUTHOR"
+        DURATION="$DURATION"
+        BUILD_USER="$BUILD_USER"
 
         echo "Debug: All parameters extracted successfully"
         echo "STATUS: $STATUS"
@@ -111,8 +110,8 @@ spec:
         echo "DURATION: $DURATION"
         echo "BUILD_USER: $BUILD_USER"
 
-        # 获取提交者的手机号（在实际实现中，这应该从某种配置中获取）
-        case $COMMIT_AUTHOR in
+        # 获取手机号（根据提交者匹配）
+        case "$COMMIT_AUTHOR" in
           "lins")
             PHONE_NUMBER="13612373427"
             ;;
@@ -133,7 +132,7 @@ spec:
         echo "PHONE_NUMBER: $PHONE_NUMBER"
 
         # 根据状态设置标题和内容
-        case $STATUS in
+        case "$STATUS" in
           "Succeeded")
             TITLE="构建成功通知"
             STATUS_TEXT="构建成功"
@@ -154,11 +153,11 @@ spec:
 
         TIMESTAMP=$(date +"%Y-%m-%d %H:%M:%S")
 
-        # 构建钉钉消息内容，使用引号包围变量以避免特殊字符问题
+        # 构建消息内容
         MESSAGE="### $STATUS_TEXT\n\n- **项目名称**：$PROJECT_NAME\n- **任务名称**：$JOB_NAME\n- **构建服务**：$APPS_TO_BUILD\n- **任务状态**：$STATUS_TEXT\n- **任务持续时间**：$DURATION\n- **Commit ID**：$COMMIT_ID\n- **Commit 信息**：$COMMIT_MESSAGE\n- **修改人**：$COMMIT_AUTHOR\n\n> 构建时间：$TIMESTAMP\n> 构建人：$BUILD_USER\n\n**操作建议**："
 
-        # 添加特定状态的操作建议
-        case $STATUS in
+        # 添加操作建议
+        case "$STATUS" in
           "Succeeded")
             MESSAGE="$MESSAGE\n- 可到对应项目分支的环境测试验证功能。（/data/backup/hbe-charge/服务名称）此路径备份此前三个版本的编译文件，可按时间戳区分"
             ;;
@@ -173,9 +172,9 @@ spec:
             ;;
         esac
 
-        # 构建JSON数据，使用引号包围变量以避免特殊字符问题
+        # 构建JSON数据
         JSON_DATA="{\"msgtype\": \"markdown\", \"markdown\": {\"title\": \"$TITLE\", \"text\": \"$MESSAGE\"}}"
-        
+
         # 添加@功能
         if [ -n "$PHONE_NUMBER" ]; then
           JSON_DATA="{\"msgtype\": \"markdown\", \"markdown\": {\"title\": \"$TITLE\", \"text\": \"$MESSAGE\"}, \"at\": {\"atMobiles\": [\"$PHONE_NUMBER\"], \"isAtAll\": false}}"
@@ -183,38 +182,19 @@ spec:
 
         echo "JSON_DATA: $JSON_DATA"
 
-        # 计算签名并发送请求
-        # 使用多种时间戳格式进行调试
-        TIMESTAMP_S=$(date +%s)
-        TIMESTAMP_MS=$(date +%s000)
-        TIMESTAMP_MS_ALT=$(date +%s%3N)
-        
-        echo "Debug: Different timestamp formats:"
-        echo "TIMESTAMP_S (seconds): $TIMESTAMP_S"
-        echo "TIMESTAMP_MS (seconds*1000): $TIMESTAMP_MS"
-        echo "TIMESTAMP_MS_ALT (milliseconds): $TIMESTAMP_MS_ALT"
-        
-        # 记录签名生成时间
-        SIGN_TIMESTAMP=$(date +"%Y-%m-%d %H:%M:%S")
-        echo "Debug: Signature generation time: $SIGN_TIMESTAMP"
-        
-        SIGN_STRING="$TIMESTAMP_MS\n$SECRET_TOKEN"
-        echo "SIGN_STRING: $SIGN_STRING"
-        
-        SIGNATURE=$(printf "%s" "$SIGN_STRING" | openssl dgst -sha256 -hmac "$SECRET_TOKEN" -binary | base64 | sed 's/+/%2B/g' | sed 's/\//%2F/g' | sed 's/=/%3D/g')
-        echo "SIGNATURE: $SIGNATURE"
-        
-        WEBHOOK_URL_WITH_SIGN="$WEBHOOK_URL&timestamp=$TIMESTAMP_MS&sign=$SIGNATURE"
-        echo "WEBHOOK_URL_WITH_SIGN: $WEBHOOK_URL_WITH_SIGN"
-        
-        # 记录请求发送前时间
-        REQUEST_TIMESTAMP=$(date +"%Y-%m-%d %H:%M:%S")
-        echo "Debug: Request send time: $REQUEST_TIMESTAMP"
-        
+        # 生成精确到毫秒的时间戳（兼容性方案）
+        TIMESTAMP_MS=$(date +%s.%3N | awk '{print int($1 * 1000)}')
+
+        # 生成签名
+        SIGN_STRING="${TIMESTAMP_MS}\n${SECRET_TOKEN}"
+        SIGNATURE=$(echo -n "$SIGN_STRING" | openssl dgst -sha256 -hmac "$SECRET_TOKEN" -binary | base64 | sed 's/+/%2B/g; s/\//%2F/g; s/=/%3D/g')
+
+        # 构建带签名的URL
+        WEBHOOK_URL_WITH_SIGN="${WEBHOOK_URL}&timestamp=${TIMESTAMP_MS}&sign=${SIGNATURE}"
+
+        # 发送请求
+        echo "Debug: Request send time: $(date +"%Y-%m-%d %H:%M:%S")"
         echo "Sending request to DingTalk..."
         RESPONSE=$(curl -s -w "%{http_code}" -X POST -H "Content-Type: application/json" -d "$JSON_DATA" "$WEBHOOK_URL_WITH_SIGN")
         echo "Response: $RESPONSE"
-        
-        # 记录请求完成时间
-        FINISH_TIMESTAMP=$(date +"%Y-%m-%d %H:%M:%S")
-        echo "Debug: Request finish time: $FINISH_TIMESTAMP"
+        echo "Debug: Request finish time: $(date +"%Y-%m-%d %H:%M:%S")"
