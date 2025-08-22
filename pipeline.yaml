@@ -48,14 +48,10 @@ spec:
         - name: source
           workspace: shared-workspace
       params:
-        - name: repo-url
-          value: "$(params.repo-url)"
         - name: branch
           value: "$(params.branch)"
-        - name: commit-id
-          value: "$(params.commit-id)"
-        - name: project-name
-          value: "$(params.project-name)"
+        - name: url
+          value: "$(params.repo-url)"
 
     - name: build-apps
       taskRef:
@@ -88,8 +84,6 @@ spec:
           value: "$(params.git-commit)"
         - name: commit-message
           value: "$(params.commit-message)"
-        - name: build-time
-          value: "$(params.build-time)"
       runAfter:
         - build-apps
   finally:
