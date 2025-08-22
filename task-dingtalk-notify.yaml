@@ -65,9 +65,21 @@ spec:
           value: "$(params.duration)"
         - name: BUILD_USER
           value: "$(params.build-user)"
+        - name: TZ
+          value: "Asia/Shanghai"
       script: |
         #!/bin/sh
         set -e
+
+        # 手动更新时间（同步系统时间）
+        echo "Current system time before sync: $(date)"
+        # 强制更新系统时间（如果ntpdate不可用，则跳过）
+        if command -v ntpdate >/dev/null 2>&1; then
+          ntpdate -s time.nist.gov || echo "Failed to sync time with ntpdate"
+        else
+          echo "ntpdate not available, skipping time sync"
+        fi
+        echo "Current system time after sync: $(date)"
 
         echo "Debug: Checking environment variables"
         echo "WEBHOOK_URL: ${WEBHOOK_URL}"
