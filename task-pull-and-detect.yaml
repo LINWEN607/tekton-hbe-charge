@@ -21,6 +21,7 @@ spec:
   steps:
     - name: pull-code-and-detect-modules
       image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/alpine/git:v2.49.0
+      imagePullPolicy: IfNotPresent
       workingDir: $(workspaces.source.path)
       env:
         - name: GIT_USERNAME
@@ -40,15 +41,15 @@ spec:
         echo "Debug: Starting pull-and-detect task"
         echo "Raw branch parameter: $(params.branch)"
         echo "URL parameter: $(params.url)"
-        
+
         # Extract branch name from full ref if needed
         BRANCH_NAME=$(echo "$(params.branch)" | sed 's|refs/heads/||')
         echo "Debug: Extracted branch name: $BRANCH_NAME"
-        
+
         # Additional debugging info
         echo "Debug: Full environment:"
         env | grep -i git || true
-        
+
         # Pull code
         git init
         git config --global credential.helper store
@@ -66,7 +67,7 @@ spec:
 
         # 使用完整克隆而不是浅克隆，确保可以访问完整的Git历史记录
         echo "Fetching branch: $BRANCH_NAME"
-        
+
         # 首先尝试获取远程分支
         if git fetch origin $BRANCH_NAME; then
           echo "Successfully fetched remote branch $BRANCH_NAME"

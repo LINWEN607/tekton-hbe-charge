@@ -35,6 +35,7 @@ spec:
   steps:
     - name: send-notification
       image: docker.io/library/deploy-apps:latest
+      imagePullPolicy: IfNotPresent
       env:
         - name: WEBHOOK_URL
           valueFrom:
