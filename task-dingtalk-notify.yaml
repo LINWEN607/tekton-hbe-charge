@@ -180,12 +180,12 @@ spec:
         echo "JSON_DATA to be sent:"
         echo "$JSON_DATA"
 
-        # 生成精确到毫秒的时间戳（兼容性方案）
-        TIMESTAMP_MS=$(date +%s)000
+        # 生成精确到毫秒的时间戳（使用正确的方法）
+        TIMESTAMP_MS=$(date +%s%3N)
 
-        # 生成签名
+        # 生成签名（使用正确的方法）
         SIGN_STRING="${TIMESTAMP_MS}\n${SECRET_TOKEN}"
-        SIGNATURE=$(echo -n "$SIGN_STRING" | openssl dgst -sha256 -hmac "$SECRET_TOKEN" -binary | base64 | sed 's/+/%2B/g; s/\//%2F/g; s/=/%3D/g')
+        SIGNATURE=$(printf "$SIGN_STRING" | openssl dgst -sha256 -hmac "$SECRET_TOKEN" -binary | base64 | sed 's/+/%2B/g; s/\//%2F/g; s/=/%3D/g')
 
         # 构建带签名的URL
         WEBHOOK_URL_WITH_SIGN="${WEBHOOK_URL}&timestamp=${TIMESTAMP_MS}&sign=${SIGNATURE}"
