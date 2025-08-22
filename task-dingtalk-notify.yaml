@@ -187,7 +187,7 @@ spec:
         echo "$JSON_DATA"
 
         # 生成精确到毫秒的时间戳（兼容性方案）
-        TIMESTAMP_MS=$(date +%s000)
+        TIMESTAMP_MS=$(date +%s)000
 
         # 生成签名
         SIGN_STRING="${TIMESTAMP_MS}\n${SECRET_TOKEN}"
