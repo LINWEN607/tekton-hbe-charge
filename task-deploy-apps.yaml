@@ -47,7 +47,7 @@ spec:
         GIT_COMMIT="$(params.git-commit)"
         COMMIT_MESSAGE="$(params.commit-message)"
         BUILD_TIME="$(params.build-time)"
-        
+
         # Extract branch name from full ref if needed
         case "$TARGET_BRANCH" in
           refs/heads/*)
@@ -70,7 +70,7 @@ spec:
         # Set deployment configuration based on branch
         case "$BRANCH_NAME" in
           "dev")
-            HOST="192.168.29.50"
+            HOST="192.168.30.111"
             REMOTE_BASE_PATH="/usr/local/www/go/$PROJECT_NAME"
             PORT="22"
             KEY_FILE="dev-ssh-key"
@@ -82,7 +82,7 @@ spec:
             KEY_FILE="main-ssh-key"
             ;;
           "release")
-            HOST="120.77.170.190"
+            HOST="20.77.170.190"
             REMOTE_BASE_PATH="/usr/local/www/go/src/$PROJECT_NAME"
             PORT="22"
             KEY_FILE="release-ssh-key"
@@ -116,7 +116,7 @@ spec:
         chmod 600 /tmp/temp_key
 
         # If no apps to build, exit successfully
-        if [ -z "$APPS" ]; then
+        if [ -z "$APPS" ]; ]; then
           echo "No apps to deploy"
           exit 0
         fi
@@ -163,7 +163,10 @@ spec:
 
           # 3. Transfer new files
           echo "Transferring new files for app $app..."
+          echo "Local files to transfer:"
+          ls -la "app/$app/"
           scp -i /tmp/temp_key -P $PORT -o StrictHostKeyChecking=no -r "app/$app" root@$HOST:$REMOTE_PATH
+          echo "File transfer completed"
 
           # 4. Start service
           echo "Starting service for app $app..."
@@ -178,11 +181,37 @@ spec:
           BUILD_TIME_FORMATTED=$(echo $BUILD_TIME | sed 's/_/ /g')
           
           # Create local meta content using printf to avoid issues with special characters in variables
-          printf "# 构建元数据信息\n软件版本号: %s%s\n发布日期和时间: %s\n归属的项目: %s\n代码仓库: Not provided\n分支: %s\n对应 revision: %s\n二进制文件大小: Not provided\n二进制文件 hash(sha256): Not provided\n主要修改描述: %s\n\n构建时间: %s\n构建状态: SUCCESS\n" \
+          printf "# 构建元数据信息\n软件版本号: %s%s\n发布日期和时间: %s\n归属的项目: %s\n代码仓库: Not provided\n分支: %s\n对应 revision: %s\n二进制文件大小: Not provided\n二进制文件 hash(sha256): Not provided\n主要修改描述: %s\n\n构建时间: %s\n构建状态: SUCCESS\n\n" \
             "$app" "$BUILD_TIME_FORMATTED" "$BUILD_TIME_FORMATTED" "$PROJECT_NAME" "$BRANCH_NAME" "$GIT_COMMIT" "$COMMIT_MESSAGE" "$TIMESTAMP" > /tmp/meta.log
           
+          echo "Generated meta content:"
+          cat /tmp/meta.log
+          
           # Transfer metadata file to remote server and append to existing meta.log
-          scp -i /tmp/temp_key -P $PORT -o StrictHostKeyChecking=no /tmp/meta.log root@$HOST:$REMOTE_PATH/meta.log
+          echo "Appending meta file to remote server..."
+          scp -i /tmp/temp_key -P $PORT -o StrictHostKeyChecking=no /tmp/meta.log root@$HOST:$REMOTE_PATH/
+          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT "
+            if [ -f $REMOTE_PATH/meta.log ]; then
+              # Append new content to existing meta.log
+              cat /tmp/meta.log >> $REMOTE_PATH/meta.log
+              echo 'Appended new meta content to existing meta.log'
+            else
+              # Create new meta.log if it doesn't exist
+              mv /tmp/meta.log $REMOTE_PATH/meta.log
+              echo 'Created new meta.log file'
+            fi
+          "
+          
+          # Verify the meta file was transferred
+          echo "Verifying meta file on remote server:"
+          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT "
+            if [ -f $REMOTE_PATH/meta.log ]; then
+              echo 'Meta file exists on remote server:'
+              tail -n 20 $REMOTE_PATH/meta.log
+            else
+              echo 'Error: Meta file was not found on remote server'
+            fi
+          "
           
           echo "Successfully deployed app $app"
         done < /tmp/apps.txt
