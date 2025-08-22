@@ -92,13 +92,13 @@ spec:
           value: "$(params.build-time)"
       runAfter:
         - build-apps
-
-    - name: dingtalk-notify-success
+  finally:
+    - name: dingtalk-notify
       taskRef:
         name: dingtalk-notify
       params:
         - name: status
-          value: "Succeeded"
+          value: "Completed"
         - name: project-name
           value: "$(tasks.pull-and-detect.results.project-name)"
         - name: job-name
@@ -112,41 +112,6 @@ spec:
         - name: commit-author
           value: "$(params.commit-author)"
         - name: duration
-          value: "$(tasks.build-apps.status.completionTime)"
+          value: "0s"
         - name: build-user
           value: root
-      runAfter:
-        - deploy-apps
-      when:
-        - input: "$(tasks.deploy-apps.status)"
-          operator: in
-          values: ["Succeeded"]
-
-    - name: dingtalk-notify-failure
-      taskRef:
-        name: dingtalk-notify
-      params:
-        - name: status
-          value: "Failed"
-        - name: project-name
-          value: "$(tasks.pull-and-detect.results.project-name)"
-        - name: job-name
-          value: "$(context.pipelineRun.name)"
-        - name: apps-to-build
-          value: "$(tasks.pull-and-detect.results.apps-to-build)"
-        - name: commit-id
-          value: "$(params.commit-id)"
-        - name: commit-message
-          value: "$(params.commit-message)"
-        - name: commit-author
-          value: "$(params.commit-author)"
-        - name: duration
-          value: "$(tasks.build-apps.status.completionTime)"
-        - name: build-user
-          value: root
-      runAfter:
-        - deploy-apps
-      when:
-        - input: "$(tasks.deploy-apps.status)"
-          operator: in
-          values: ["Failed"]
