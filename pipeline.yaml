@@ -29,40 +29,13 @@ spec:
       type: string
       description: The project name
       default: "hbe-charge"
-    - name: apps-to-build
-      type: string
-      description: Comma-separated list of apps to build
-      default: "backend"
-    - name: build-user
-      type: string
-      description: User who triggered the build
-      default: "tekton"
-    - name: duration
-      type: string
-      description: Build duration
-      default: "0s"
-    - name: status
-      type: string
-      description: Build status
-      default: "success"
-    - name: webhook-url
-      type: string
-      description: DingTalk webhook URL
-    - name: secret-token
-      type: string
-      description: DingTalk webhook secret token (optional)
-      default: ""
-    - name: git-url
-      type: string
-      description: Git repository URL for meta log
-      default: "http://10.255.5.150/cloud-platform/hbe-charge.git"
-    - name: git-commit
-      type: string
-      description: Git commit for meta log
-      default: ""
     - name: build-time
       type: string
-      description: Build time for meta log
+      description: The build time
+      default: ""
+    - name: git-commit
+      type: string
+      description: The git commit
       default: ""
   workspaces:
     - name: shared-workspace
@@ -75,10 +48,16 @@ spec:
         - name: source
           workspace: shared-workspace
       params:
+        - name: repo-url
+          value: "$(params.repo-url)"
         - name: branch
-          value: $(params.branch)
-        - name: url
-          value: $(params.repo-url)
+          value: "$(params.branch)"
+        - name: commit-id
+          value: "$(params.commit-id)"
+        - name: project-name
+          value: "$(params.project-name)"
+      runAfter:
+        - git-clone
 
     - name: build-apps
       taskRef:
@@ -92,102 +71,84 @@ spec:
       runAfter:
         - pull-and-detect
 
-    - name: deploy-apps-file-transfer
+    - name: deploy-apps
       taskRef:
-        name: remote-scp
+        name: deploy-apps
       workspaces:
-        - name: storage
+        - name: source
           workspace: shared-workspace
         - name: credentials
           workspace: credentials
       params:
-        - name: TARGET_BRANCH
-          value: "$(params.branch)"
-        - name: APPS_TO_BUILD
+        - name: apps-to-build
           value: "$(tasks.pull-and-detect.results.apps-to-build)"
-        - name: PROJECT_NAME
+        - name: target-branch
+          value: "$(params.branch)"
+        - name: project-name
           value: "$(tasks.pull-and-detect.results.project-name)"
-        - name: LOCAL_PATH
-          value: "app"
+        - name: git-commit
+          value: "$(params.git-commit)"
+        - name: commit-message
+          value: "$(params.commit-message)"
+        - name: build-time
+          value: "$(params.build-time)"
       runAfter:
         - build-apps
 
-    - name: deploy-apps-service-control
-      taskRef:
-        name: remote-ssh-commands
-      workspaces:
-        - name: credentials
-          workspace: credentials
-      params:
-        - name: TARGET_BRANCH
-          value: "$(params.branch)"
-        - name: OPERATION
-          value: "deploy"
-        - name: APPS_TO_BUILD
-          value: "$(tasks.pull-and-detect.results.apps-to-build)"
-        - name: REMOTE_PATH
-          value: "/usr/local/www/go/src/$(tasks.pull-and-detect.results.project-name)/app"
-        - name: PROJECT_NAME
-          value: "$(tasks.pull-and-detect.results.project-name)"
-        - name: GIT_BRANCH
-          value: "$(params.branch)"
-        - name: GIT_COMMIT
-          value: "$(params.git-commit)"
-        - name: COMMIT_MESSAGE
-          value: "$(params.commit-message)"
-        - name: BUILD_TIME
-          value: "$(params.build-time)"
-      runAfter:
-        - deploy-apps-file-transfer
-
-    - name: start-apps-service
-      taskRef:
-        name: remote-ssh-commands
-      workspaces:
-        - name: credentials
-          workspace: credentials
-      params:
-        - name: TARGET_BRANCH
-          value: "$(params.branch)"
-        - name: OPERATION
-          value: "start-service"
-        - name: APPS_TO_BUILD
-          value: "$(tasks.pull-and-detect.results.apps-to-build)"
-        - name: REMOTE_PATH
-          value: "/usr/local/www/go/src/$(tasks.pull-and-detect.results.project-name)/app"
-        - name: PROJECT_NAME
-          value: "$(tasks.pull-and-detect.results.project-name)"
-        - name: GIT_BRANCH
-          value: "$(params.branch)"
-        - name: GIT_COMMIT
-          value: "$(params.git-commit)"
-        - name: COMMIT_MESSAGE
-          value: "$(params.commit-message)"
-        - name: BUILD_TIME
-          value: "$(params.build-time)"
-      runAfter:
-        - deploy-apps-service-control
-
-  finally:
-    - name: dingtalk-notify
+    - name: dingtalk-notify-success
       taskRef:
         name: dingtalk-notify
       params:
         - name: status
-          value: $(params.status)
+          value: "Succeeded"
         - name: project-name
-          value: $(tasks.pull-and-detect.results.project-name)
+          value: "$(tasks.pull-and-detect.results.project-name)"
         - name: job-name
-          value: $(tasks.pull-and-detect.results.project-name)
+          value: "$(context.pipelineRun.name)"
         - name: apps-to-build
-          value: $(params.apps-to-build)
+          value: "$(tasks.pull-and-detect.results.apps-to-build)"
         - name: commit-id
-          value: $(params.commit-id)
+          value: "$(params.commit-id)"
         - name: commit-message
-          value: $(params.commit-message)
+          value: "$(params.commit-message)"
         - name: commit-author
-          value: $(params.commit-author)
+          value: "$(params.commit-author)"
         - name: duration
-          value: $(params.duration)
+          value: "$(tasks.build-apps.status.completionTime)"
         - name: build-user
-          value: $(params.build-user)
+          value: root
+      runAfter:
+        - deploy-apps
+      when:
+        - input: "$(tasks.deploy-apps.status)"
+          operator: in
+          values: ["Succeeded"]
+
+    - name: dingtalk-notify-failure
+      taskRef:
+        name: dingtalk-notify
+      params:
+        - name: status
+          value: "Failed"
+        - name: project-name
+          value: "$(tasks.pull-and-detect.results.project-name)"
+        - name: job-name
+          value: "$(context.pipelineRun.name)"
+        - name: apps-to-build
+          value: "$(tasks.pull-and-detect.results.apps-to-build)"
+        - name: commit-id
+          value: "$(params.commit-id)"
+        - name: commit-message
+          value: "$(params.commit-message)"
+        - name: commit-author
+          value: "$(params.commit-author)"
+        - name: duration
+          value: "$(tasks.build-apps.status.completionTime)"
+        - name: build-user
+          value: root
+      runAfter:
+        - deploy-apps
+      when:
+        - input: "$(tasks.deploy-apps.status)"
+          operator: in
+          values: ["Failed"]

@@ -1,0 +1,197 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: deploy-apps
+  namespace: cicd
+spec:
+  params:
+    - name: apps-to-build
+      type: string
+      description: Comma-separated list of apps to deploy
+    - name: target-branch
+      type: string
+      description: Target branch for deployment (dev/main/release)
+    - name: project-name
+      type: string
+      description: Project name
+    - name: git-commit
+      type: string
+      description: Git commit ID
+    - name: commit-message
+      type: string
+      description: Git commit message
+    - name: build-time
+      type: string
+      description: Build time
+  workspaces:
+    - name: source
+      description: Source workspace containing built apps
+    - name: credentials
+      description: Credentials workspace containing SSH keys
+  steps:
+    - name: deploy-modules
+      image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/linuxserver/openssh-server:version-9.7_p1-r4
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: LC_ALL
+          value: C
+        - name: LANG
+          value: C
+      script: |
+        #!/bin/sh
+        set -e
+
+        # Install required packages
+        echo "Installing required packages..."
+        apk add --no-cache curl
+
+        APPS=$(params.apps-to-build)
+        TARGET_BRANCH=$(params.target-branch)
+        PROJECT_NAME=$(params.project-name)
+        GIT_COMMIT=$(params.git-commit)
+        COMMIT_MESSAGE=$(params.commit-message)
+        BUILD_TIME=$(params.build-time)
+
+        echo "Debug: APPS=$APPS"
+        echo "Debug: TARGET_BRANCH=$TARGET_BRANCH"
+        echo "Debug: PROJECT_NAME=$PROJECT_NAME"
+        echo "Debug: GIT_COMMIT=$GIT_COMMIT"
+        echo "Debug: BUILD_TIME=$BUILD_TIME"
+
+        # Set deployment configuration based on branch
+        case "$TARGET_BRANCH" in
+          "dev")
+            HOST="192.168.29.50"
+            REMOTE_BASE_PATH="/usr/local/www/go/$PROJECT_NAME"
+            PORT="22"
+            KEY_FILE="dev-ssh-key"
+            ;;
+          "main")
+            HOST="192.168.0.210"
+            REMOTE_BASE_PATH="/usr/local/www/go/src/$PROJECT_NAME"
+            PORT="22"
+            KEY_FILE="main-ssh-key"
+            ;;
+          "release")
+            HOST="120.77.170.190"
+            REMOTE_BASE_PATH="/usr/local/www/go/src/$PROJECT_NAME"
+            PORT="22"
+            KEY_FILE="release-ssh-key"
+            ;;
+          *)
+            echo "Error: No deployment configuration for branch $TARGET_BRANCH"
+            exit 1
+            ;;
+        esac
+
+        echo "Debug: Selected HOST=$HOST"
+        echo "Debug: Selected PORT=$PORT"
+        echo "Debug: Selected KEY_FILE=$KEY_FILE"
+
+        # Check if branch-specific key file exists, otherwise use default
+        if [ -n "$KEY_FILE" ] && [ -f "$(workspaces.credentials.path)/$KEY_FILE" ]; then
+          FINAL_KEY_FILE="$KEY_FILE"
+          echo "Debug: Using branch-specific key file: $FINAL_KEY_FILE"
+        elif [ -f "$(workspaces.credentials.path)/privatekey" ]; then
+          FINAL_KEY_FILE="privatekey"
+          echo "Debug: Using default key file: $FINAL_KEY_FILE"
+        else
+          echo "Error: No SSH key file found"
+          echo "Debug: Available files in credentials workspace:"
+          ls -la "$(workspaces.credentials.path)/"
+          exit 1
+        fi
+
+        # Fix SSH key permissions by copying to a temporary file
+        cp "$(workspaces.credentials.path)/$FINAL_KEY_FILE" /tmp/temp_key
+        chmod 600 /tmp/temp_key
+
+        # If no apps to build, exit successfully
+        if [ -z "$APPS" ]; then
+          echo "No apps to deploy"
+          exit 0
+        fi
+
+        # Process each app in the list
+        echo "$APPS" | tr ',' '\n' > /tmp/apps.txt
+        while IFS= read -r app; do
+          if [ -z "$app" ]; then
+            continue
+          fi
+
+          # Construct full remote path with app name
+          REMOTE_PATH="$REMOTE_BASE_PATH/app/$app"
+          BACKUP_PATH="/data/backup"
+
+          echo "Deploying app $app to $HOST:$REMOTE_PATH"
+
+          # 1. Stop service
+          echo "Stopping service for app $app..."
+          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT "
+            echo 'Stopping service hbecharge_$app...'
+            systemctl stop hbecharge_$app || echo 'Service stop failed or service not running'
+          "
+
+          # 2. Backup existing files
+          echo "Backing up existing files for app $app..."
+          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT "
+            BASE_NAME='hbe-charge'
+            DEPLOY_PATH='$REMOTE_PATH'
+            FILE_PATH=\"\$DEPLOY_PATH/main\"
+            echo 'Backing up files...'
+            if [ -f \"\$FILE_PATH\" ]; then
+              mkdir -p $BACKUP_PATH/hbe-charge/$app
+              TIMESTAMP=\$(date +%Y%m%d%H%M%S)
+              BACKUP_FILE=\"$BACKUP_PATH/hbe-charge/$app/\$BASE_NAME-\$TIMESTAMP\"
+              cp \"\$FILE_PATH\" \"\$BACKUP_FILE\"
+              echo \"Backed up file to: \$BACKUP_FILE\"
+              ls -t $BACKUP_PATH/hbe-charge/$app/\$BASE_NAME-* 2>/dev/null | tail -n +4 | xargs -r rm -f
+              echo 'Cleaned up old backup files'
+            else
+              echo 'No existing file found to backup'
+            fi
+          "
+
+          # 3. Transfer new files
+          echo "Transferring new files for app $app..."
+          scp -i /tmp/temp_key -P $PORT -o StrictHostKeyChecking=no -r "app/$app" root@$HOST:$REMOTE_PATH
+
+          # 4. Start service
+          echo "Starting service for app $app..."
+          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT "
+            echo 'Starting service hbecharge_$app...'
+            systemctl start hbecharge_$app
+          "
+
+          # 5. Create or update meta file
+          echo "Updating meta file for app $app..."
+          TIMESTAMP=$(date "+%Y-%m-%d %H:%M:%S")
+          BUILD_TIME_FORMATTED=$(echo $BUILD_TIME | sed 's/_/ /g')
+          
+          # Create local meta content
+          {
+            echo "# 构建元数据信息"
+            echo "软件版本号: $app$BUILD_TIME_FORMATTED"
+            echo "发布日期和时间: $BUILD_TIME_FORMATTED"
+            echo "归属的项目: $PROJECT_NAME"
+            echo "代码仓库: Not provided"
+            echo "分支: $TARGET_BRANCH"
+            echo "对应 revision: $GIT_COMMIT"
+            echo "二进制文件大小: Not provided"
+            echo "二进制文件 hash(sha256): Not provided"
+            echo "主要修改描述: $COMMIT_MESSAGE"
+            echo ""
+            echo "构建时间: $TIMESTAMP"
+            echo "构建状态: SUCCESS"
+          } > /tmp/meta.log
+          
+          # Transfer metadata file to remote server and append to existing meta.log
+          scp -i /tmp/temp_key -P $PORT -o StrictHostKeyChecking=no /tmp/meta.log root@$HOST:$REMOTE_PATH/meta.log
+          
+          echo "Successfully deployed app $app"
+        done < /tmp/apps.txt
+
+        # Clean up temporary files
+        rm -f /tmp/temp_key /tmp/apps.txt /tmp/meta.log
+
+        echo "All apps deployed successfully"
