@@ -17,36 +17,26 @@ spec:
       description: The commit id
     - name: project-name
       description: The project name
-      default: hbe-charge
     - name: apps-to-build
       description: Comma-separated list of apps to build
-      default: "backend"
     - name: target-branch
       description: Target branch for deployment
-      default: "main"
     - name: build-user
       description: User who triggered the build
-      default: "tekton"
     - name: duration
       description: Build duration
-      default: "0s"
     - name: status
       description: Build status
-      default: "success"
     - name: webhook-url
       description: DingTalk webhook URL
     - name: secret-token
       description: DingTalk webhook secret token (optional)
-      default: ""
     - name: git-url
       description: Git repository URL for meta log
-      default: "http://10.255.5.150/cloud-platform/hbe-charge.git"
     - name: git-commit
       description: Git commit for meta log
-      default: ""
     - name: build-time
       description: Build time for meta log
-      default: ""
   resourcetemplates:
     - apiVersion: tekton.dev/v1beta1
       kind: PipelineRun

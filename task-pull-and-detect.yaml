@@ -38,12 +38,16 @@ spec:
         set -e
 
         echo "Debug: Starting pull-and-detect task"
-        echo "Branch parameter: $(params.branch)"
+        echo "Raw branch parameter: $(params.branch)"
         echo "URL parameter: $(params.url)"
         
         # Extract branch name from full ref if needed
         BRANCH_NAME=$(echo "$(params.branch)" | sed 's|refs/heads/||')
         echo "Debug: Extracted branch name: $BRANCH_NAME"
+        
+        # Additional debugging info
+        echo "Debug: Full environment:"
+        env | grep -i git || true
         
         # Pull code
         git init

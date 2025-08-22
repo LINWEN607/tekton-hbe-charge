@@ -11,31 +11,48 @@ spec:
     - name: repo-url
       type: string
       description: Git repository url
-      default: http://10.255.5.150/cloud-platform/hbe-charge.git
     - name: commit-id
       type: string
       description: The commit id
-      default: ""
     - name: commit-author
       type: string
       description: The commit author
-      default: ""
     - name: commit-message
       type: string
       description: The commit message
-      default: ""
     - name: project-name
       type: string
       description: The project name
-      default: "hbe-charge"
-    - name: build-time
+    - name: apps-to-build
       type: string
-      description: The build time
-      default: ""
+      description: Comma-separated list of apps to build
+    - name: target-branch
+      type: string
+      description: Target branch for deployment
+    - name: build-user
+      type: string
+      description: User who triggered the build
+    - name: duration
+      type: string
+      description: Build duration
+    - name: status
+      type: string
+      description: Build status
+    - name: webhook-url
+      type: string
+      description: DingTalk webhook URL
+    - name: secret-token
+      type: string
+      description: DingTalk webhook secret token (optional)
+    - name: git-url
+      type: string
+      description: Git repository URL for meta log
     - name: git-commit
       type: string
       description: The git commit
-      default: ""
+    - name: build-time
+      type: string
+      description: The build time
   workspaces:
     - name: shared-workspace
     - name: credentials
