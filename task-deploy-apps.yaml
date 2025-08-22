@@ -177,36 +177,9 @@ spec:
           TIMESTAMP=$(date "+%Y-%m-%d %H:%M:%S")
           BUILD_TIME_FORMATTED=$(echo $BUILD_TIME | sed 's/_/ /g')
           
-          # Create a temporary script to generate the meta file
-          cat > /tmp/create_meta.sh <<'EOF_META_SCRIPT'
-        #!/bin/sh
-        cat > /tmp/meta.log <<'EOF_META_CONTENT'
-        # 构建元数据信息
-        软件版本号: APP_PLACEHOLDER
-        发布日期和时间: TIME_PLACEHOLDER
-        归属的项目: PROJECT_PLACEHOLDER
-        代码仓库: Not provided
-        分支: BRANCH_PLACEHOLDER
-        对应 revision: COMMIT_PLACEHOLDER
-        二进制文件大小: Not provided
-        二进制文件 hash(sha256): Not provided
-        主要修改描述: MESSAGE_PLACEHOLDER
-
-        构建时间: TIMESTAMP_PLACEHOLDER
-        构建状态: SUCCESS
-        EOF_META_CONTENT
-
-        sed -i "s|APP_PLACEHOLDER|$1|g" /tmp/meta.log
-        sed -i "s|TIME_PLACEHOLDER|$2|g" /tmp/meta.log
-        sed -i "s|PROJECT_PLACEHOLDER|$3|g" /tmp/meta.log
-        sed -i "s|BRANCH_PLACEHOLDER|$4|g" /tmp/meta.log
-        sed -i "s|COMMIT_PLACEHOLDER|$5|g" /tmp/meta.log
-        sed -i "s|MESSAGE_PLACEHOLDER|$6|g" /tmp/meta.log
-        sed -i "s|TIMESTAMP_PLACEHOLDER|$7|g" /tmp/meta.log
-        EOF_META_SCRIPT
-          
-          chmod +x /tmp/create_meta.sh
-          /tmp/create_meta.sh "$app" "$BUILD_TIME_FORMATTED" "$PROJECT_NAME" "$BRANCH_NAME" "$GIT_COMMIT" "$COMMIT_MESSAGE" "$TIMESTAMP"
+          # Create local meta content using printf to avoid issues with special characters in variables
+          printf "# 构建元数据信息\n软件版本号: %s%s\n发布日期和时间: %s\n归属的项目: %s\n代码仓库: Not provided\n分支: %s\n对应 revision: %s\n二进制文件大小: Not provided\n二进制文件 hash(sha256): Not provided\n主要修改描述: %s\n\n构建时间: %s\n构建状态: SUCCESS\n" \
+            "$app" "$BUILD_TIME_FORMATTED" "$BUILD_TIME_FORMATTED" "$PROJECT_NAME" "$BRANCH_NAME" "$GIT_COMMIT" "$COMMIT_MESSAGE" "$TIMESTAMP" > /tmp/meta.log
           
           # Transfer metadata file to remote server and append to existing meta.log
           scp -i /tmp/temp_key -P $PORT -o StrictHostKeyChecking=no /tmp/meta.log root@$HOST:$REMOTE_PATH/meta.log
@@ -215,6 +188,6 @@ spec:
         done < /tmp/apps.txt
 
         # Clean up temporary files
-        rm -f /tmp/temp_key /tmp/apps.txt /tmp/meta.log /tmp/create_meta.sh
+        rm -f /tmp/temp_key /tmp/apps.txt /tmp/meta.log
 
         echo "All apps deployed successfully"
