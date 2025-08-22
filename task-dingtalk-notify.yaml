@@ -70,7 +70,7 @@ spec:
 
         # 设置中国时区
         export TZ='Asia/Shanghai'
-        
+
         # 安装依赖
         echo "Installing required packages..."
         apk add --no-cache curl openssl
@@ -185,9 +185,9 @@ spec:
 
         echo "JSON_DATA to be sent:"
         echo "$JSON_DATA"
-        
+
         # 生成精确到毫秒的时间戳（兼容性方案）
-        TIMESTAMP_MS=$(date +%s.%3N | awk '{print int($1 * 1000)}')
+        TIMESTAMP_MS=$(date +%s000)
 
         # 生成签名
         SIGN_STRING="${TIMESTAMP_MS}\n${SECRET_TOKEN}"
@@ -195,7 +195,7 @@ spec:
 
         # 构建带签名的URL
         WEBHOOK_URL_WITH_SIGN="${WEBHOOK_URL}&timestamp=${TIMESTAMP_MS}&sign=${SIGNATURE}"
-        
+
         echo "WEBHOOK_URL_WITH_SIGN: $WEBHOOK_URL_WITH_SIGN"
 
         # 发送请求

@@ -41,12 +41,12 @@ spec:
         #!/bin/sh
         set -e
 
-        APPS=$(params.apps-to-build)
-        TARGET_BRANCH=$(params.target-branch)
-        PROJECT_NAME=$(params.project-name)
-        GIT_COMMIT=$(params.git-commit)
-        COMMIT_MESSAGE=$(params.commit-message)
-        BUILD_TIME=$(params.build-time)
+        APPS="$(params.apps-to-build)"
+        TARGET_BRANCH="$(params.target-branch)"
+        PROJECT_NAME="$(params.project-name)"
+        GIT_COMMIT="$(params.git-commit)"
+        COMMIT_MESSAGE="$(params.commit-message)"
+        BUILD_TIME="$(params.build-time)"
         
         # Extract branch name from full ref if needed
         case "$TARGET_BRANCH" in
