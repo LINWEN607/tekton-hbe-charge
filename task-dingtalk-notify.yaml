@@ -68,6 +68,9 @@ spec:
         #!/bin/sh
         set -e
 
+        # 设置中国时区
+        export TZ='Asia/Shanghai'
+        
         # 安装依赖
         echo "Installing required packages..."
         apk add --no-cache curl openssl
