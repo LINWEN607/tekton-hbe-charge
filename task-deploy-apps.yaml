@@ -198,7 +198,7 @@ spec:
           BUILD_TIME_FORMATTED=$(echo $BUILD_TIME | sed 's/_/ /g')
           
           # Create local meta content using printf to avoid issues with special characters in variables
-          printf "# 构建元数据信息\n软件版本号: %s-%s\n发布日期和时间: %s\n归属的项目: %s\n代码仓库: %s\n分支: %s\n对应 revision: %s\n二进制文件大小: %s\n二进制文件 hash(sha256): %s\n主要修改描述: %s\n\n构建时间: %s\n构建状态: SUCCESS\n\n" \
+          printf "# 构建元数据信息\n软件版本号: %s-%s\n发布日期和时间: %s\n归属的项目: %s\n代码仓库: %s\n分支: %s\n对应 revision: %s\n二进制文件大小: %s bytes\n二进制文件 hash(sha256): %s\n主要修改描述: %s\n\n构建时间: %s\n构建状态: SUCCESS\n\n" \
             "$app" "$BUILD_TIME_FORMATTED" "$BUILD_TIME_FORMATTED" "$PROJECT_NAME" "$GIT_URL" "$BRANCH_NAME" "$GIT_COMMIT" "$FILE_SIZE" "$FILE_HASH" "$COMMIT_MESSAGE" "$BUILD_TIME_FORMATTED" > /tmp/meta.log
           
           echo "Generated meta content:"

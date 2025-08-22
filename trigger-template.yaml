@@ -74,7 +74,7 @@ spec:
           - name: secret-token
             value: $(tt.params.secret-token)
           - name: git-url
-            value: $(tt.params.git-url)
+            value: $(params.repo-url)
           - name: git-commit
             value: $(tt.params.git-commit)
           - name: build-time

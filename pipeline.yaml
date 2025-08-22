@@ -103,7 +103,7 @@ spec:
         - name: build-time
           value: "$(params.build-time)"
         - name: git-url
-          value: "$(params.git-url)"
+          value: "$(params.repo-url)"
       runAfter:
         - build-apps
   finally:
