@@ -192,31 +192,42 @@ spec:
             systemctl start hbecharge_$app
           "
 
-          # 5. Create or update meta file - APPEND to meta.log
+          # 5. Create or update meta file - DIRECTLY append to remote meta.log
           echo "Updating meta file for app $app..."
           TIMESTAMP=$(date "+%Y-%m-%d %H:%M:%S")
           BUILD_TIME_FORMATTED=$(echo $BUILD_TIME | sed 's/_/ /g')
           
-          # Create local meta content using printf to avoid issues with special characters in variables
-          printf "# 构建元数据信息\n软件版本号: %s-%s\n发布日期和时间: %s\n归属的项目: %s\n代码仓库: %s\n分支: %s\n对应 revision: %s\n二进制文件大小: %s bytes\n二进制文件 hash(sha256): %s\n主要修改描述: %s\n\n构建时间: %s\n构建状态: SUCCESS\n\n" \
-            "$app" "$BUILD_TIME_FORMATTED" "$BUILD_TIME_FORMATTED" "$PROJECT_NAME" "$GIT_URL" "$BRANCH_NAME" "$GIT_COMMIT" "$FILE_SIZE" "$FILE_HASH" "$COMMIT_MESSAGE" "$BUILD_TIME_FORMATTED" > /tmp/meta.log
-          
-          echo "Generated meta content:"
-          cat /tmp/meta.log
-          
-          # Transfer metadata file to remote server and append to existing meta.log
-          echo "Appending meta file to remote server..."
-          scp -i /tmp/temp_key -P $PORT -o StrictHostKeyChecking=no /tmp/meta.log root@$HOST:$REMOTE_PATH/
+          # Directly append to remote meta.log file without using temporary files
           ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT "
-            if [ -f $REMOTE_PATH/meta.log ]; then
-              # Append new content to existing meta.log
-              cat /tmp/meta.log >> $REMOTE_PATH/meta.log
-              echo 'Appended new meta content to existing meta.log'
-            else
-              # Create new meta.log if it doesn't exist
-              mv /tmp/meta.log $REMOTE_PATH/meta.log
-              echo 'Created new meta.log file'
-            fi
+            # Create meta content directly on remote server
+            cat >> $REMOTE_PATH/meta.log << 'EOF'
+        # 构建元数据信息
+        软件版本号: APP_PLACEHOLDER
+        发布日期和时间: TIME_PLACEHOLDER
+        归属的项目: PROJECT_PLACEHOLDER
+        代码仓库: GITURL_PLACEHOLDER
+        分支: BRANCH_PLACEHOLDER
+        对应 revision: COMMIT_PLACEHOLDER
+        二进制文件大小: SIZE_PLACEHOLDER bytes
+        二进制文件 hash(sha256): HASH_PLACEHOLDER
+        主要修改描述: MESSAGE_PLACEHOLDER
+
+        构建时间: TIMESTAMP_PLACEHOLDER
+        构建状态: SUCCESS
+
+        EOF
+            
+            # Replace placeholders with actual values
+            sed -i \"s|APP_PLACEHOLDER|$app|g\" $REMOTE_PATH/meta.log
+            sed -i \"s|TIME_PLACEHOLDER|$BUILD_TIME_FORMATTED|g\" $REMOTE_PATH/meta.log
+            sed -i \"s|PROJECT_PLACEHOLDER|$PROJECT_NAME|g\" $REMOTE_PATH/meta.log
+            sed -i \"s|GITURL_PLACEHOLDER|$GIT_URL|g\" $REMOTE_PATH/meta.log
+            sed -i \"s|BRANCH_PLACEHOLDER|$BRANCH_NAME|g\" $REMOTE_PATH/meta.log
+            sed -i \"s|COMMIT_PLACEHOLDER|$GIT_COMMIT|g\" $REMOTE_PATH/meta.log
+            sed -i \"s|SIZE_PLACEHOLDER|$FILE_SIZE|g\" $REMOTE_PATH/meta.log
+            sed -i \"s|HASH_PLACEHOLDER|$FILE_HASH|g\" $REMOTE_PATH/meta.log
+            sed -i \"s|MESSAGE_PLACEHOLDER|$COMMIT_MESSAGE|g\" $REMOTE_PATH/meta.log
+            sed -i \"s|TIMESTAMP_PLACEHOLDER|$TIMESTAMP|g\" $REMOTE_PATH/meta.log
           "
           
           # Verify the meta file was transferred
@@ -234,6 +245,6 @@ spec:
         done < /tmp/apps.txt
 
         # Clean up temporary files
-        rm -f /tmp/temp_key /tmp/apps.txt /tmp/meta.log
+        rm -f /tmp/temp_key /tmp/apps.txt
 
         echo "All apps deployed successfully"
