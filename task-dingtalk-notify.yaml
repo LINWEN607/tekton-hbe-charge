@@ -192,13 +192,13 @@ spec:
         echo "JSON_DATA to be sent:"
         echo "$JSON_DATA"
 
-        # 生成精确到毫秒的时间戳
-        TIMESTAMP_MS=$(date +%s%3N)
+        # 生成精确到毫秒的时间戳（使用更可靠的方式）
+        TIMESTAMP_MS=$(echo $(date +%s%N | cut -b1-13))
         echo "Timestamp: $TIMESTAMP_MS"
 
         # 生成签名（不进行URL编码）
         SIGN_STRING="${TIMESTAMP_MS}\n${SECRET_TOKEN}"
-        SIGNATURE_RAW=$(printf "$SIGN_STRING" | openssl dgst -sha256 -hmac "$SECRET_TOKEN" -binary | base64)
+        SIGNATURE_RAW=$(printf "%s" "$SIGN_STRING" | openssl dgst -sha256 -hmac "$SECRET_TOKEN" -binary | base64)
         echo "Raw signature: $SIGNATURE_RAW"
 
         # 对签名进行URL编码
