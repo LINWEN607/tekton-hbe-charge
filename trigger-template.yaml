@@ -59,7 +59,7 @@ spec:
           name: hbe-charge-pipeline
         params:
           - name: branch
-            value: $(tt.params.git-branch)
+            value: $(tt.params.branch)
           - name: repo-url
             value: $(tt.params.git-repo-url)
           - name: commit-id
