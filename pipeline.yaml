@@ -8,7 +8,6 @@ spec:
     - name: branch
       type: string
       description: Git branch to checkout
-      default: main
     - name: repo-url
       type: string
       description: Git repository url
