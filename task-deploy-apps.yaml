@@ -129,10 +129,17 @@ spec:
 
         # Process each app in the list
         echo "$APPS" | tr ',' '\n' > /tmp/apps.txt
+        echo "Debug: Apps list written to /tmp/apps.txt"
+        cat /tmp/apps.txt
+        
         while IFS= read -r app; do
+          echo "Debug: Processing app from loop: '$app'"
           if [ -z "$app" ]; then
+            echo "Debug: Skipping empty app"
             continue
           fi
+          
+          echo "Debug: Processing non-empty app: '$app'"
 
           # Construct full remote path with app name
           REMOTE_PATH="$REMOTE_BASE_PATH/app/$app"
@@ -228,6 +235,7 @@ spec:
           
           echo "Successfully deployed app $app"
         done < /tmp/apps.txt
+        echo "Debug: Finished processing all apps from the list"
 
         # Clean up temporary files
         rm -f /tmp/temp_key /tmp/apps.txt /tmp/meta_content.txt
