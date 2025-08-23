@@ -52,7 +52,7 @@ spec:
         COMMIT_MESSAGE="$(params.commit-message)"
         BUILD_TIME="$(params.build-time)"
         GIT_URL="$(params.git-url)"
-        
+
         # Extract branch name from full ref if needed
         case "$TARGET_BRANCH" in
           refs/heads/*)
@@ -75,13 +75,14 @@ spec:
 
         # 在脚本最后输出PipelineRun状态到工作空间文件供后续任务使用
         echo "Writing PipelineRun status to file..."
-        STATUS_FROM_CONTEXT="$(context.pipelineRun.status)"
-        echo "PipelineRun status from context: $STATUS_FROM_CONTEXT"
-        echo "$STATUS_FROM_CONTEXT" > "$(workspaces.source.path)/pipelineRunStatus.json"
-        echo "PipelineRun status written to file: $STATUS_FROM_CONTEXT"
-        ls -la "$(workspaces.source.path)/pipelineRunStatus.json" 2>/dev/null || echo "Failed to list status file"
-        cat "$(workspaces.source.path)/pipelineRunStatus.json" 2>/dev/null || echo "Failed to read status file"
-        
+        echo "$(context.pipelineRun.status)" > $(workspaces.source.path)/pipeline-status.json
+
+        # 也可以写入其他有用信息
+        echo "PipelineRun Name: $(context.pipelineRun.name)" > $(workspaces.source.path)/pipeline-info.txt
+        echo "Namespace: $(context.pipelineRun.namespace)" >> $(workspaces.source.path)/pipeline-info.txt
+        echo "Start Time: $(context.pipelineRun.status.startTime)" >> $(workspaces.source.path)/pipeline-info.txt
+
+
         # Set deployment configuration based on branch
         case "$BRANCH_NAME" in
           "dev")
@@ -138,7 +139,7 @@ spec:
 
         # Process each app in the list - 使用Jenkinsfile的方式处理
         echo "Debug: Processing apps: $APPS"
-        
+
         # 将apps列表用逗号分隔，逐个处理
         for app in $(echo $APPS | tr ',' ' '); do
           echo "Debug: Processing app: $app"

@@ -35,9 +35,6 @@ spec:
     - name: duration
       type: string
       description: Build duration
-    - name: status
-      type: string
-      description: Build status
     - name: webhook-url
       type: string
       description: DingTalk webhook URL
@@ -77,7 +74,7 @@ spec:
         - name: source
           workspace: shared-workspace
         # - name: go-cache
-          # workspace: go-cache
+        # workspace: go-cache
       params:
         - name: apps-to-build
           value: $(tasks.pull-and-detect.results.apps-to-build)
