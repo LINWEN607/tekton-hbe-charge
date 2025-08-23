@@ -47,6 +47,9 @@ spec:
 
         # 输出PipelineRun状态到工作空间文件供后续任务使用
         echo "$(context.pipelineRun.status)" > "$(workspaces.source.path)/pipelineRunStatus.json"
+        echo "PipelineRun status written to file: $(context.pipelineRun.status)"
+        ls -la "$(workspaces.source.path)/pipelineRunStatus.json" 2>/dev/null || echo "Failed to list status file"
+        cat "$(workspaces.source.path)/pipelineRunStatus.json" 2>/dev/null || echo "Failed to read status file"
         
         APPS="$(params.apps-to-build)"
         TARGET_BRANCH="$(params.target-branch)"
