@@ -114,6 +114,9 @@ spec:
     - name: dingtalk-notify
       taskRef:
         name: dingtalk-notify
+      workspaces:
+        - name: source
+          workspace: shared-workspace
       params:
         - name: project-name
           value: "$(tasks.pull-and-detect.results.project-name)"

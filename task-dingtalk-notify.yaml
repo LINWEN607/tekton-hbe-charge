@@ -26,10 +26,6 @@ spec:
     - name: build-user
       type: string
       description: User who triggered the build
-    - name: pipelineRun-status
-      type: string
-      description: PipelineRun status
-      default: "Unknown"
     - name: pipelineRun-namespace
       type: string
       description: PipelineRun namespace
@@ -38,6 +34,9 @@ spec:
       type: string
       description: PipelineRun UID
       default: "Unknown"
+  workspaces:
+    - name: source
+      description: Source workspace containing built apps and pipeline status
   steps:
     - name: send-notification
       image: docker.io/library/dingtalk-notify:latest
@@ -79,9 +78,10 @@ spec:
         #!/bin/sh
         set -e
 
-        # 从文件中读取PipelineRun状态
-        if [ -f "/tmp/pipelineRunStatus.json" ]; then
-          PIPELINE_RUN_STATUS=$(cat /tmp/pipelineRunStatus.json)
+        # 从工作空间中读取PipelineRun状态
+        PIPELINE_STATUS_FILE="$(workspaces.source.path)/pipelineRunStatus.json"
+        if [ -f "$PIPELINE_STATUS_FILE" ]; then
+          PIPELINE_RUN_STATUS=$(cat "$PIPELINE_STATUS_FILE")
         else
           PIPELINE_RUN_STATUS="Unknown"
         fi
