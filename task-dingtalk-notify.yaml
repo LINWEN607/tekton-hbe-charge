@@ -88,30 +88,18 @@ spec:
         START_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")
         COMPLETION_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.completionTime}' 2>/dev/null || echo "")
 
-        # 计算持续时间
+        # 简化时间计算逻辑：构建时间-现在时间
         if [ -n "$START_TIME" ] && [ -n "$COMPLETION_TIME" ]; then
-          # 流水线已完成，计算实际持续时间
-          START_SECONDS=$(date -d "$START_TIME" +%s 2>/dev/null || echo "0")
-          COMPLETION_SECONDS=$(date -d "$COMPLETION_TIME" +%s 2>/dev/null || echo "0")
-          DURATION=$((COMPLETION_SECONDS - START_SECONDS))
-          # 格式化时间为 HH:MM:SS 格式
-          HOURS=$((DURATION / 3600))
-          MINUTES=$(((DURATION % 3600) / 60))
-          SECONDS=$((DURATION % 60))
-          DURATION_TEXT=$(printf "%02d:%02d:%02d" $HOURS $MINUTES $SECONDS)
-        elif [ -n "$START_TIME" ] && [ "$PIPELINE_RUN_STATUS" = "Running" ]; then
-          # 流水线仍在运行，计算从开始到现在的持续时间
+          # 流水线已完成
+          DURATION_TEXT="流水线已完成"
+        elif [ -n "$START_TIME" ]; then
+          # 流水线仍在运行，计算从开始到现在的持续时间（秒）
           START_SECONDS=$(date -d "$START_TIME" +%s 2>/dev/null || echo "0")
           CURRENT_SECONDS=$(date +%s)
           DURATION=$((CURRENT_SECONDS - START_SECONDS))
-          # 格式化时间为 HH:MM:SS 格式
-          HOURS=$((DURATION / 3600))
-          MINUTES=$(((DURATION % 3600) / 60))
-          SECONDS=$((DURATION % 60))
-          DURATION_TEXT=$(printf "%02d:%02d:%02d " $HOURS $MINUTES $SECONDS)
+          DURATION_TEXT="${DURATION} 秒"
         else
           # 无法计算持续时间
-          DURATION="0"
           DURATION_TEXT="Unknown"
         fi
 
@@ -184,12 +172,10 @@ spec:
           # 如果状态为Running，则认为构建成功
           TITLE="构建成功通知"
           STATUS_TEXT="构建成功"
-          DURATION_TEXT="$DURATION_TEXT"
         else
           # 其他状态都认为是构建失败
           TITLE="构建失败通知"
           STATUS_TEXT="构建失败"
-          DURATION_TEXT="$DURATION_TEXT"
         fi
 
         TIMESTAMP=$(date +"%Y-%m-%d %H:%M:%S")
