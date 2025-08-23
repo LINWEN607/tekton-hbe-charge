@@ -1,0 +1,43 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: get-pipeline-status-time
+spec:
+  description: >-
+    This task retrieves the status and execution time of a PipelineRun
+  params:
+    - name: pipelinerun-name
+      description: Name of the PipelineRun to check
+      type: string
+  results:
+    - name: status
+      description: The status of the PipelineRun
+    - name: duration
+      description: The duration of the PipelineRun execution
+  steps:
+    - name: get-status-time
+      image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/rancher/kubectl:v1.29.2
+      script: |
+        #!/bin/bash
+        PIPELINE_RUN="$(params.pipelinerun-name)"
+
+        # 获取状态
+        STATUS=$(kubectl get pipelinerun "$PIPELINE_RUN" -o jsonpath='{.status.conditions[0].status}')
+        echo -n "$STATUS" > $(results.status.path)
+
+        # 获取开始和完成时间
+        START_TIME=$(kubectl get pipelinerun "$PIPELINE_RUN" -o jsonpath='{.status.startTime}')
+        COMPLETION_TIME=$(kubectl get pipelinerun "$PIPELINE_RUN" -o jsonpath='{.status.completionTime}')
+
+        if [ -n "$COMPLETION_TIME" ]; then
+          # 计算持续时间（以秒为单位）
+          START_SECONDS=$(date -d "$START_TIME" +%s)
+          COMPLETION_SECONDS=$(date -d "$COMPLETION_TIME" +%s)
+          DURATION=$((COMPLETION_SECONDS - START_SECONDS))
+          echo -n "$DURATION" > $(results.duration.path)
+        else
+          echo -n "0" > $(results.duration.path)
+        fi
+
+        echo "PipelineRun Status: $STATUS"
+        echo "PipelineRun Duration: $DURATION seconds"
