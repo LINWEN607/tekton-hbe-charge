@@ -25,8 +25,6 @@ spec:
       description: User who triggered the build
     - name: duration
       description: Build duration
-    - name: status
-      description: Build status
     - name: webhook-url
       description: DingTalk webhook URL
     - name: secret-token
@@ -95,5 +93,5 @@ spec:
             secret:
               secretName: deployment-ssh-keys
           # - name: go-cache
-            # persistentVolumeClaim:
-              # claimName: go-mod-cache-pvc
+          # persistentVolumeClaim:
+          # claimName: go-mod-cache-pvc

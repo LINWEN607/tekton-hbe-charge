@@ -76,38 +76,7 @@ spec:
         #!/bin/sh
         set -e
 
-        # 输出pipelineRunStatus.json文件内容
-        echo "Workspace path: $(workspaces.source.path)"
-        echo "Checking for pipelineRunStatus.json file..."
-        PIPELINE_STATUS_FILE="$(workspaces.source.path)/pipelineRunStatus.json"
-        echo "PipelineRun Status File Content:"
-        if [ -f "$PIPELINE_STATUS_FILE" ]; then
-          echo "File exists, content:"
-          cat "$PIPELINE_STATUS_FILE"
-          PIPELINE_RUN_STATUS=$(cat "$PIPELINE_STATUS_FILE")
-          echo "Assigned PIPELINE_RUN_STATUS: $PIPELINE_RUN_STATUS"
-        else
-          echo "File not found: $PIPELINE_STATUS_FILE"
-          ls -la "$(workspaces.source.path)/" 2>/dev/null || echo "Cannot list workspace directory"
-          PIPELINE_RUN_STATUS="Unknown"
-        fi
 
-        # 输出PipelineRun信息到日志
-        echo "PipelineRun Information:"
-        echo "  Name: $JOB_NAME"
-        echo "  Status: $PIPELINE_RUN_STATUS"
-        echo "  Namespace: $PIPELINE_RUN_NAMESPACE"
-        echo "  UID: $PIPELINE_RUN_UID"
-        
-        # 手动更新时间（同步系统时间）
-        echo "Current system time before sync: $(date)"
-        # 强制更新系统时间（如果ntpdate不可用，则跳过）
-        if command -v ntpdate >/dev/null 2>&1; then
-          ntpdate -s time.nist.gov || echo "Failed to sync time with ntpdate"
-        else
-          echo "ntpdate not available, skipping time sync"
-        fi
-        echo "Current system time after sync: $(date)"
 
         echo "Debug: Checking environment variables"
         echo "WEBHOOK_URL: ${WEBHOOK_URL}"
