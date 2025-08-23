@@ -2,6 +2,7 @@ apiVersion: tekton.dev/v1beta1
 kind: Task
 metadata:
   name: get-pipeline-status-time
+  namespace: cicd
 spec:
   description: >-
     This task retrieves the status and execution time of a PipelineRun and stores it in a ConfigMap
