@@ -77,34 +77,7 @@ spec:
         set -e
 
         # 直接通过kubectl获取PipelineRun状态和持续时间
-        echo "Getting PipelineRun status and duration directly with kubectl..."
-        echo "PipelineRun Name: $JOB_NAME"
-        echo "PipelineRun Namespace: $PIPELINE_RUN_NAMESPACE"
-        
-        # 获取状态信息
-        PIPELINE_RUN_STATUS=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.conditions[0].reason}' 2>/dev/null || echo "Unknown")
-        
-        # 获取开始和完成时间
-        START_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")
-        COMPLETION_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.completionTime}' 2>/dev/null || echo "")
-        
-        echo "=== Extracted Information ==="
-        echo "Start Time: $START_TIME"
-        echo "Completion Time: $COMPLETION_TIME"
-        
-        if [ -n "$START_TIME" ] && [ -n "$COMPLETION_TIME" ]; then
-          # 计算持续时间（以秒为单位）
-          START_SECONDS=$(date -d "$START_TIME" +%s 2>/dev/null || echo "0")
-          COMPLETION_SECONDS=$(date -d "$COMPLETION_TIME" +%s 2>/dev/null || echo "0")
-          DURATION=$((COMPLETION_SECONDS - START_SECONDS))
-          DURATION_TEXT="${DURATION} seconds"
-        else
-          DURATION="0"
-          DURATION_TEXT="Unknown"
-        fi
 
-        echo "PipelineRun Status: $PIPELINE_RUN_STATUS"
-        echo "PipelineRun Duration: $DURATION_TEXT"
 
         echo "Debug: Checking environment variables"
         echo "WEBHOOK_URL: ${WEBHOOK_URL}"
