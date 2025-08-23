@@ -77,7 +77,9 @@ spec:
         set -e
 
         # 直接通过kubectl获取PipelineRun状态和持续时间
-
+        echo "=== Full PipelineRun YAML ==="
+        kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o yaml
+        echo "=== End of Full PipelineRun YAML ==="
 
         echo "Debug: Checking environment variables"
         echo "WEBHOOK_URL: ${WEBHOOK_URL}"
