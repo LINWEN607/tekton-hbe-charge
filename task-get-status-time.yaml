@@ -13,37 +13,36 @@ spec:
   steps:
     - name: get-status-time
       image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/rancher/kubectl:v1.29.2
-      command:
-        - "sh"
-        - "-c"
-      args:
-        - |
-          PIPELINE_RUN="$(params.pipelinerun-name)"
+      script: |
+        #!/bin/bash
+        set -e
+        
+        PIPELINE_RUN="$(params.pipelinerun-name)"
+        
+        # 获取状态
+        STATUS=$(./kubectl get pipelinerun "$PIPELINE_RUN" -o jsonpath='{.status.conditions[0].reason}' 2>/dev/null || echo "Unknown")
+        
+        # 获取开始和完成时间
+        START_TIME=$(./kubectl get pipelinerun "$PIPELINE_RUN" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")
+        COMPLETION_TIME=$(./kubectl get pipelinerun "$PIPELINE_RUN" -o jsonpath='{.status.completionTime}' 2>/dev/null || echo "")
+        
+        if [ -n "$START_TIME" ] && [ -n "$COMPLETION_TIME" ]; then
+          # 计算持续时间（以秒为单位）
+          START_SECONDS=$(date -d "$START_TIME" +%s 2>/dev/null || echo "0")
+          COMPLETION_SECONDS=$(date -d "$COMPLETION_TIME" +%s 2>/dev/null || echo "0")
+          DURATION=$((COMPLETION_SECONDS - START_SECONDS))
+        else
+          DURATION="0"
+        fi
+        
+        echo "PipelineRun Status: $STATUS"
+        echo "PipelineRun Duration: $DURATION seconds"
+        
+        # 创建或更新ConfigMap来存储状态和持续时间
+        ./kubectl create configmap pipeline-status-"$PIPELINE_RUN" \
+          --from-literal=status="$STATUS" \
+          --from-literal=duration="$DURATION" \
+          --namespace=cicd \
+          --dry-run=client -o yaml | ./kubectl apply -f -
           
-          # 获取状态
-          STATUS=$(kubectl get pipelinerun "$PIPELINE_RUN" -o jsonpath='{.status.conditions[0].reason}' 2>/dev/null || echo "Unknown")
-          
-          # 获取开始和完成时间
-          START_TIME=$(kubectl get pipelinerun "$PIPELINE_RUN" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")
-          COMPLETION_TIME=$(kubectl get pipelinerun "$PIPELINE_RUN" -o jsonpath='{.status.completionTime}' 2>/dev/null || echo "")
-          
-          if [ -n "$START_TIME" ] && [ -n "$COMPLETION_TIME" ]; then
-            # 计算持续时间（以秒为单位）
-            START_SECONDS=$(date -d "$START_TIME" +%s 2>/dev/null || echo "0")
-            COMPLETION_SECONDS=$(date -d "$COMPLETION_TIME" +%s 2>/dev/null || echo "0")
-            DURATION=$((COMPLETION_SECONDS - START_SECONDS))
-          else
-            DURATION="0"
-          fi
-          
-          echo "PipelineRun Status: $STATUS"
-          echo "PipelineRun Duration: $DURATION seconds"
-          
-          # 创建或更新ConfigMap来存储状态和持续时间
-          kubectl create configmap pipeline-status-"$PIPELINE_RUN" \
-            --from-literal=status="$STATUS" \
-            --from-literal=duration="$DURATION" \
-            --namespace=cicd \
-            --dry-run=client -o yaml | kubectl apply -f -
-            
-          echo "Successfully created/updated ConfigMap pipeline-status-$PIPELINE_RUN"
+        echo "Successfully created/updated ConfigMap pipeline-status-$PIPELINE_RUN"
