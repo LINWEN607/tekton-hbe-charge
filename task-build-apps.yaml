@@ -84,6 +84,6 @@ spec:
           cd ../..
         done < /tmp/apps.txt
 
-        rm /tmp/apps.txt
+        rm -f /tmp/apps.txt
         echo -n "Build successful" > $(results.build-output.path)
         echo "All modules built successfully"

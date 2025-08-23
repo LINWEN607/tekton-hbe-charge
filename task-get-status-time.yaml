@@ -16,6 +16,7 @@ spec:
       script: |
         #!/bin/sh
         set -e
+        
         PIPELINE_RUN="$(params.pipelinerun-name)"
         
         # 获取状态
