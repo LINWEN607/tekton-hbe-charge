@@ -199,10 +199,10 @@ spec:
 
           # 5. Create or update meta file
           echo "Updating meta file for app $app..."
-          # 正确处理BUILD_TIME中的特殊字符
-          BUILD_TIME_FORMATTED=$(echo "$BUILD_TIME" | sed 's/T/ /g' | sed 's/+/\\+/g')
+          # 正确处理BUILD_TIME中的特殊字符，避免过度转义
+          BUILD_TIME_FORMATTED=$(echo "$BUILD_TIME" | sed 's/T/ /g' | sed 's/+/_/g')
           
-          # 转义commit message中的特殊字符
+          # 处理commit message中的特殊字符
           ESCAPED_COMMIT_MESSAGE=$(echo "$COMMIT_MESSAGE" | sed 's/"/\\"/g')
           
           # Create meta content
