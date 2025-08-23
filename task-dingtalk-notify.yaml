@@ -61,6 +61,9 @@ spec:
         #!/bin/sh
         set -e
 
+        # 输出PipelineRun状态到日志
+        echo "PipelineRun Status: $(context.pipelineRun.status)"
+        
         # 手动更新时间（同步系统时间）
         echo "Current system time before sync: $(date)"
         # 强制更新系统时间（如果ntpdate不可用，则跳过）
@@ -96,11 +99,24 @@ spec:
         COMMIT_AUTHOR="$COMMIT_AUTHOR"
         BUILD_USER="$BUILD_USER"
 
-        # 从ConfigMap获取流水线状态和持续时间
-        echo "Getting PipelineRun status and duration from ConfigMap..."
-        STATUS=$(kubectl get configmap pipeline-status-"$JOB_NAME" -o jsonpath='{.data.status}' 2>/dev/null || echo "Unknown")
-        DURATION=$(kubectl get configmap pipeline-status-"$JOB_NAME" -o jsonpath='{.data.duration}' 2>/dev/null || echo "Unknown")
-        DURATION_TEXT="${DURATION} seconds"
+        # 直接通过kubectl获取PipelineRun状态和持续时间
+        echo "Getting PipelineRun status and duration directly with kubectl..."
+        STATUS=$(kubectl get pipelinerun "$JOB_NAME" -o jsonpath='{.status.conditions[0].reason}' 2>/dev/null || echo "Unknown")
+        
+        # 获取开始和完成时间
+        START_TIME=$(kubectl get pipelinerun "$JOB_NAME" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")
+        COMPLETION_TIME=$(kubectl get pipelinerun "$JOB_NAME" -o jsonpath='{.status.completionTime}' 2>/dev/null || echo "")
+        
+        if [ -n "$START_TIME" ] && [ -n "$COMPLETION_TIME" ]; then
+          # 计算持续时间（以秒为单位）
+          START_SECONDS=$(date -d "$START_TIME" +%s 2>/dev/null || echo "0")
+          COMPLETION_SECONDS=$(date -d "$COMPLETION_TIME" +%s 2>/dev/null || echo "0")
+          DURATION=$((COMPLETION_SECONDS - START_SECONDS))
+          DURATION_TEXT="${DURATION} seconds"
+        else
+          DURATION="0"
+          DURATION_TEXT="Unknown"
+        fi
 
         echo "PipelineRun Status: $STATUS"
         echo "PipelineRun Duration: $DURATION_TEXT"

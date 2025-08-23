@@ -111,13 +111,6 @@ spec:
         - build-apps
 
   finally:
-    - name: get-status-time
-      taskRef:
-        name: get-pipeline-status-time
-      params:
-        - name: pipelinerun-name
-          value: "$(context.pipelineRun.name)"
-
     - name: dingtalk-notify
       taskRef:
         name: dingtalk-notify
