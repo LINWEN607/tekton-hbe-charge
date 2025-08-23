@@ -14,7 +14,8 @@ spec:
     - name: get-status-time
       image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/rancher/kubectl:v1.29.2
       script: |
-        #!/bin/bash
+        #!/bin/sh
+        set -e
         PIPELINE_RUN="$(params.pipelinerun-name)"
         
         # 获取状态
