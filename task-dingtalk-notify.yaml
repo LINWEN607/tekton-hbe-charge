@@ -80,14 +80,14 @@ spec:
         echo "=== Full PipelineRun YAML ==="
         kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o yaml
         echo "=== End of Full PipelineRun YAML ==="
-        
+
         # 获取状态信息
         PIPELINE_RUN_STATUS=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.conditions[0].reason}' 2>/dev/null || echo "Unknown")
-        
+
         # 获取开始和完成时间
         START_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")
         COMPLETION_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.completionTime}' 2>/dev/null || echo "")
-        
+
         # 计算持续时间
         if [ -n "$START_TIME" ] && [ -n "$COMPLETION_TIME" ]; then
           # 流水线已完成，计算实际持续时间
@@ -108,7 +108,7 @@ spec:
           HOURS=$((DURATION / 3600))
           MINUTES=$(((DURATION % 3600) / 60))
           SECONDS=$((DURATION % 60))
-          DURATION_TEXT=$(printf "%02d:%02d:%02d (Still Running)" $HOURS $MINUTES $SECONDS)
+          DURATION_TEXT=$(printf "%02d:%02d:%02d " $HOURS $MINUTES $SECONDS)
         else
           # 无法计算持续时间
           DURATION="0"
