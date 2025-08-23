@@ -1,46 +1,3 @@
-apiVersion: tekton.dev/v1beta1
-kind: Task
-metadata:
-  name: deploy-apps
-  namespace: cicd
-spec:
-  params:
-    - name: apps-to-build
-      type: string
-      description: Comma-separated list of apps to deploy
-    - name: target-branch
-      type: string
-      description: Target branch for deployment (dev/main/release)
-    - name: project-name
-      type: string
-      description: Project name
-    - name: git-commit
-      type: string
-      description: Git commit ID
-    - name: commit-message
-      type: string
-      description: Git commit message
-    - name: build-time
-      type: string
-      description: The build time
-    - name: git-url
-      type: string
-      description: Git repository URL
-  workspaces:
-    - name: source
-      description: Source workspace containing built apps
-    - name: credentials
-      description: Credentials workspace containing SSH keys
-  steps:
-    - name: deploy-modules
-      image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/linuxserver/openssh-server:version-9.7_p1-r4
-      imagePullPolicy: IfNotPresent
-      workingDir: $(workspaces.source.path)
-      env:
-        - name: LC_ALL
-          value: C
-        - name: LANG
-          value: C
       script: |
         #!/bin/sh
         set -e
@@ -193,43 +150,24 @@ spec:
             systemctl start hbecharge_$app
           "
 
-          # 5. Create or update meta file - DIRECTLY append to remote meta.log
+          # 5. Create or update meta file
           echo "Updating meta file for app $app..."
-          TIMESTAMP=$(date "+%Y-%m-%d %H:%M:%S")
-          BUILD_TIME_FORMATTED=$(echo $BUILD_TIME | sed 's/_/ /g')
+          BUILD_TIME_FORMATTED=$(echo "$BUILD_TIME" | sed 's/T/ /' | sed 's/+/\+/')
           
-          # Directly append to remote meta.log file without using temporary files
-          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT "
-            # Create meta content directly on remote server
-            cat >> $REMOTE_PATH/meta.log << 'EOF'
-        # 构建元数据信息
-        软件版本号: APP_PLACEHOLDER
-        发布日期和时间: TIME_PLACEHOLDER
-        归属的项目: PROJECT_PLACEHOLDER
-        代码仓库: GITURL_PLACEHOLDER
-        分支: BRANCH_PLACEHOLDER
-        对应 revision: COMMIT_PLACEHOLDER
-        二进制文件大小: SIZE_PLACEHOLDER bytes
-        二进制文件 hash(sha256): HASH_PLACEHOLDER
-        主要修改描述: MESSAGE_PLACEHOLDER
+          # Create meta content and transfer it directly
+          echo "# 构建元数据信息
+        软件版本号: $app\_$BUILD_TIME_FORMATTED
+        发布日期和时间: $BUILD_TIME_FORMATTED
+        归属的项目: $PROJECT_NAME
+        代码仓库: $GIT_URL
+        分支: $BRANCH_NAME
+        对应 revision: $GIT_COMMIT
+        二进制文件大小: $FILE_SIZE bytes
+        二进制文件 hash(sha256): $FILE_HASH
+        主要修改描述: $COMMIT_MESSAGE
 
-        构建时间: TIMESTAMP_PLACEHOLDER
-        构建状态: SUCCESS
-
-        EOF
-            
-            # Replace placeholders with actual values
-            sed -i \"s|APP_PLACEHOLDER|$app|g\" $REMOTE_PATH/meta.log
-            sed -i \"s|TIME_PLACEHOLDER|$BUILD_TIME_FORMATTED|g\" $REMOTE_PATH/meta.log
-            sed -i \"s|PROJECT_PLACEHOLDER|$PROJECT_NAME|g\" $REMOTE_PATH/meta.log
-            sed -i \"s|GITURL_PLACEHOLDER|$GIT_URL|g\" $REMOTE_PATH/meta.log
-            sed -i \"s|BRANCH_PLACEHOLDER|$BRANCH_NAME|g\" $REMOTE_PATH/meta.log
-            sed -i \"s|COMMIT_PLACEHOLDER|$GIT_COMMIT|g\" $REMOTE_PATH/meta.log
-            sed -i \"s|SIZE_PLACEHOLDER|$FILE_SIZE|g\" $REMOTE_PATH/meta.log
-            sed -i \"s|HASH_PLACEHOLDER|$FILE_HASH|g\" $REMOTE_PATH/meta.log
-            sed -i \"s|MESSAGE_PLACEHOLDER|$COMMIT_MESSAGE|g\" $REMOTE_PATH/meta.log
-            sed -i \"s|TIMESTAMP_PLACEHOLDER|$TIMESTAMP|g\" $REMOTE_PATH/meta.log
-          "
+        构建时间: $BUILD_TIME_FORMATTED
+        构建状态: SUCCESS" | scp -i /tmp/temp_key -P $PORT -o StrictHostKeyChecking=no - root@$HOST:$REMOTE_PATH/meta.log
           
           # Verify the meta file was transferred
           echo "Verifying meta file on remote server:"
