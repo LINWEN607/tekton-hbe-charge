@@ -40,7 +40,6 @@ spec:
   steps:
     - name: send-notification
       image: docker.io/library/dingtalk-notify:latest
-      serviceAccountName: tekton-notifier
       imagePullPolicy: IfNotPresent
       env:
         - name: WEBHOOK_URL
