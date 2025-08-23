@@ -40,6 +40,7 @@ spec:
   steps:
     - name: send-notification
       image: docker.io/library/dingtalk-notify:latest
+      serviceAccountName: tekton-notifier
       imagePullPolicy: IfNotPresent
       env:
         - name: WEBHOOK_URL
@@ -79,17 +80,14 @@ spec:
         # 直接通过kubectl获取PipelineRun状态和持续时间
         echo "Getting PipelineRun status and duration directly with kubectl..."
         echo "PipelineRun Name: $JOB_NAME"
-        
-        # 输出完整的PipelineRun信息
-        echo "=== Full PipelineRun Information ==="
-        kubectl get pipelinerun "$JOB_NAME" -o yaml || echo "Failed to get full PipelineRun info"
+        echo "PipelineRun Namespace: $PIPELINE_RUN_NAMESPACE"
         
         # 获取状态信息
-        PIPELINE_RUN_STATUS=$(kubectl get pipelinerun "$JOB_NAME" -o jsonpath='{.status.conditions[0].reason}' 2>/dev/null || echo "Unknown")
+        PIPELINE_RUN_STATUS=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.conditions[0].reason}' 2>/dev/null || echo "Unknown")
         
         # 获取开始和完成时间
-        START_TIME=$(kubectl get pipelinerun "$JOB_NAME" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")
-        COMPLETION_TIME=$(kubectl get pipelinerun "$JOB_NAME" -o jsonpath='{.status.completionTime}' 2>/dev/null || echo "")
+        START_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")
+        COMPLETION_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.completionTime}' 2>/dev/null || echo "")
         
         echo "=== Extracted Information ==="
         echo "Start Time: $START_TIME"
