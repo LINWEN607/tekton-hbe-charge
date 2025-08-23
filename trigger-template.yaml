@@ -86,3 +86,6 @@ spec:
           - name: credentials
             secret:
               secretName: deployment-ssh-keys
+          - name: go-cache
+            persistentVolumeClaim:
+              claimName: go-mod-cache-pvc

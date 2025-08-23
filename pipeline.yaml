@@ -56,6 +56,7 @@ spec:
   workspaces:
     - name: shared-workspace
     - name: credentials
+    - name: go-cache
   tasks:
     - name: pull-and-detect
       taskRef:
@@ -75,6 +76,8 @@ spec:
       workspaces:
         - name: source
           workspace: shared-workspace
+        - name: go-cache
+          workspace: go-cache
       params:
         - name: apps-to-build
           value: $(tasks.pull-and-detect.results.apps-to-build)
@@ -106,13 +109,21 @@ spec:
           value: "$(params.repo-url)"
       runAfter:
         - build-apps
+
   finally:
+    - name: get-status-time
+      taskRef:
+        name: get-pipeline-status-time
+      params:
+        - name: pipelinerun-name
+          value: "$(context.pipelineRun.name)"
+
     - name: dingtalk-notify
       taskRef:
         name: dingtalk-notify
       params:
         - name: status
-          value: "$(params.status)"
+          value: "$(tasks.get-status-time.results.status)"
         - name: project-name
           value: "$(tasks.pull-and-detect.results.project-name)"
         - name: job-name
@@ -126,6 +137,6 @@ spec:
         - name: commit-author
           value: "$(params.commit-author)"
         - name: duration
-          value: "$(params.duration)"
+          value: "$(tasks.get-status-time.results.duration)"
         - name: build-user
           value: root
