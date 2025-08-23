@@ -78,11 +78,14 @@ spec:
 
         # 输出pipelineRunStatus.json文件内容
         echo "Workspace path: $(workspaces.source.path)"
+        echo "Checking for pipelineRunStatus.json file..."
         PIPELINE_STATUS_FILE="$(workspaces.source.path)/pipelineRunStatus.json"
         echo "PipelineRun Status File Content:"
         if [ -f "$PIPELINE_STATUS_FILE" ]; then
+          echo "File exists, content:"
           cat "$PIPELINE_STATUS_FILE"
           PIPELINE_RUN_STATUS=$(cat "$PIPELINE_STATUS_FILE")
+          echo "Assigned PIPELINE_RUN_STATUS: $PIPELINE_RUN_STATUS"
         else
           echo "File not found: $PIPELINE_STATUS_FILE"
           ls -la "$(workspaces.source.path)/" 2>/dev/null || echo "Cannot list workspace directory"
