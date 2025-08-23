@@ -129,8 +129,6 @@ spec:
           value: "$(params.commit-author)"
         - name: build-user
           value: root
-        - name: pipelineRun-status
-          value: "$(context.pipelineRun.status)"
         - name: pipelineRun-namespace
           value: "$(context.pipelineRun.namespace)"
         - name: pipelineRun-uid

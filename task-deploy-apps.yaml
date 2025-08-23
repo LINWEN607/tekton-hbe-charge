@@ -45,6 +45,9 @@ spec:
         #!/bin/sh
         set -e
 
+        # 输出PipelineRun状态到文件供后续任务使用
+        echo "$(context.pipelineRun.status)" > /tmp/pipelineRunStatus.json
+        
         APPS="$(params.apps-to-build)"
         TARGET_BRANCH="$(params.target-branch)"
         PROJECT_NAME="$(params.project-name)"

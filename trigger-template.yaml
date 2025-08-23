@@ -37,9 +37,6 @@ spec:
       description: Git commit for meta log
     - name: build-time
       description: Build time for meta log
-    - name: pipelineRun-status
-      description: PipelineRun status
-      default: "Unknown"
     - name: pipelineRun-namespace
       description: PipelineRun namespace
       default: "Unknown"
@@ -76,8 +73,6 @@ spec:
             value: $(tt.params.build-user)
           - name: duration
             value: $(tt.params.duration)
-          - name: status
-            value: $(tt.params.status)
           - name: webhook-url
             value: $(tt.params.webhook-url)
           - name: secret-token
@@ -88,8 +83,6 @@ spec:
             value: $(tt.params.git-commit)
           - name: build-time
             value: $(tt.params.build-time)
-          - name: pipelineRun-status
-            value: $(tt.params.pipelineRun-status)
           - name: pipelineRun-namespace
             value: $(tt.params.pipelineRun-namespace)
           - name: pipelineRun-uid

@@ -79,6 +79,13 @@ spec:
         #!/bin/sh
         set -e
 
+        # 从文件中读取PipelineRun状态
+        if [ -f "/tmp/pipelineRunStatus.json" ]; then
+          PIPELINE_RUN_STATUS=$(cat /tmp/pipelineRunStatus.json)
+        else
+          PIPELINE_RUN_STATUS="Unknown"
+        fi
+        
         # 输出PipelineRun信息到日志
         echo "PipelineRun Information:"
         echo "  Name: $JOB_NAME"
@@ -119,19 +126,32 @@ spec:
         COMMIT_MESSAGE="$COMMIT_MESSAGE"
         COMMIT_AUTHOR="$COMMIT_AUTHOR"
         BUILD_USER="$BUILD_USER"
-        PIPELINE_RUN_STATUS="$PIPELINE_RUN_STATUS"
         PIPELINE_RUN_NAMESPACE="$PIPELINE_RUN_NAMESPACE"
         PIPELINE_RUN_UID="$PIPELINE_RUN_UID"
+        PIPELINE_RUN_STATUS="$PIPELINE_RUN_STATUS"
 
-        # 使用参数中的PipelineRun状态而不是通过kubectl获取
-        echo "Using provided PipelineRun status: $PIPELINE_RUN_STATUS"
-        STATUS="$PIPELINE_RUN_STATUS"
+        # 直接通过kubectl获取PipelineRun状态和持续时间
+        echo "Getting PipelineRun status and duration directly with kubectl..."
+        STATUS=$(kubectl get pipelinerun "$JOB_NAME" -o jsonpath='{.status.conditions[0].reason}' 2>/dev/null || echo "Unknown")
         
-        # 使用参数中的PipelineRun信息而不是通过kubectl获取
-        echo "Using provided PipelineRun namespace: $PIPELINE_RUN_NAMESPACE"
-        echo "Using provided PipelineRun UID: $PIPELINE_RUN_UID"
+        # 获取开始和完成时间
+        START_TIME=$(kubectl get pipelinerun "$JOB_NAME" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")
+        COMPLETION_TIME=$(kubectl get pipelinerun "$JOB_NAME" -o jsonpath='{.status.completionTime}' 2>/dev/null || echo "")
         
-        # 持续时间计算保持不变，但可以使用环境变量
+        if [ -n "$START_TIME" ] && [ -n "$COMPLETION_TIME" ]; then
+          # 计算持续时间（以秒为单位）
+          START_SECONDS=$(date -d "$START_TIME" +%s 2>/dev/null || echo "0")
+          COMPLETION_SECONDS=$(date -d "$COMPLETION_TIME" +%s 2>/dev/null || echo "0")
+          DURATION=$((COMPLETION_SECONDS - START_SECONDS))
+          DURATION_TEXT="${DURATION} seconds"
+        else
+          DURATION="0"
+          DURATION_TEXT="Unknown"
+        fi
+
+        echo "PipelineRun Status: $STATUS"
+        echo "PipelineRun Duration: $DURATION_TEXT"
+
         echo "Debug: All parameters extracted successfully"
         echo "STATUS: $STATUS"
         echo "PROJECT_NAME: $PROJECT_NAME"
