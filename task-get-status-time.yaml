@@ -14,7 +14,7 @@ spec:
     - name: get-status-time
       image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/rancher/kubectl:v1.29.2
       command:
-        - "/bin/sh"
+        - "sh"
         - "-c"
       args:
         - |

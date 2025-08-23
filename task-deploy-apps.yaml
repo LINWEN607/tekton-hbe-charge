@@ -142,30 +142,30 @@ spec:
 
           # 1. Stop service
           echo "Stopping service for app $app..."
-          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT '
-            echo "Stopping service hbecharge_$app..."
-            systemctl stop hbecharge_$app || echo "Service stop failed or service not running"
-          '
+          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT "
+            echo \"Stopping service hbecharge_$app...\"
+            systemctl stop hbecharge_$app || echo \"Service stop failed or service not running\"
+          "
 
           # 2. Backup existing files
           echo "Backing up existing files for app $app..."
-          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT '
-            BASE_NAME="hbe-charge"
-            DEPLOY_PATH="$REMOTE_PATH"
-            FILE_PATH="$DEPLOY_PATH/main"
-            echo "Backing up files..."
-            if [ -f "$FILE_PATH" ]; then
+          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT "
+            BASE_NAME=\"hbe-charge\"
+            DEPLOY_PATH=\"$REMOTE_PATH\"
+            FILE_PATH=\"\$DEPLOY_PATH/main\"
+            echo \"Backing up files...\"
+            if [ -f \"\$FILE_PATH\" ]; then
               mkdir -p $BACKUP_PATH/hbe-charge/$app
-              TIMESTAMP=$(date +%Y%m%d%H%M%S)
-              BACKUP_FILE="$BACKUP_PATH/hbe-charge/$app/$BASE_NAME-$TIMESTAMP"
-              cp "$FILE_PATH" "$BACKUP_FILE"
-              echo "Backed up file to: $BACKUP_FILE"
-              ls -t $BACKUP_PATH/hbe-charge/$app/$BASE_NAME-* 2>/dev/null | tail -n +4 | xargs -r rm -f
-              echo "Cleaned up old backup files"
+              TIMESTAMP=\$(date +%Y%m%d%H%M%S)
+              BACKUP_FILE=\"$BACKUP_PATH/hbe-charge/$app/\$BASE_NAME-\$TIMESTAMP\"
+              cp \"\$FILE_PATH\" \"\$BACKUP_FILE\"
+              echo \"Backed up file to: \$BACKUP_FILE\"
+              ls -t $BACKUP_PATH/hbe-charge/$app/\$BASE_NAME-* 2>/dev/null | tail -n +4 | xargs -r rm -f
+              echo \"Cleaned up old backup files\"
             else
-              echo "No existing file found to backup"
+              echo \"No existing file found to backup\"
             fi
-          '
+          "
 
           # 3. Transfer new files - ONLY transfer the main executable file
           echo "Transferring main executable file for app $app..."
@@ -188,10 +188,10 @@ spec:
 
           # 4. Start service
           echo "Starting service for app $app..."
-          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT '
-            echo "Starting service hbecharge_$app..."
+          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT "
+            echo \"Starting service hbecharge_$app...\"
             systemctl start hbecharge_$app
-          '
+          "
 
           # 5. Create or update meta file
           echo "Updating meta file for app $app..."
