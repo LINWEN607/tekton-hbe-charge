@@ -127,32 +127,17 @@ spec:
           exit 0
         fi
 
-        # Process each app in the list
-        echo "$APPS" | tr ',' '\n' > /tmp/apps.txt
-        echo "Debug: Apps list written to /tmp/apps.txt"
-        cat /tmp/apps.txt
+        # Process each app in the list - 使用Jenkinsfile的方式处理
+        echo "Debug: Processing apps: $APPS"
         
-        # 处理可能存在的回车符和其他特殊字符
-        sed -i 's/\r$//' /tmp/apps.txt
-        sed -i 's/[[:space:]]*$//' /tmp/apps.txt
-        
-        echo "Debug: Apps list after processing special characters:"
-        cat /tmp/apps.txt
-        
-        echo "Debug: Starting to process apps from the list"
-        app_count=0
-        while IFS= read -r app; do
-          # 去除应用名称前后的空格
-          app=$(echo "$app" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-          app_count=$((app_count + 1))
-          echo "Debug: Processing app #$app_count from loop: '$app'"
+        # 将apps列表用逗号分隔，逐个处理
+        for app in $(echo $APPS | tr ',' ' '); do
+          echo "Debug: Processing app: $app"
           if [ -z "$app" ]; then
             echo "Debug: Skipping empty app"
             continue
           fi
           
-          echo "Debug: Processing non-empty app: '$app'"
-
           # Construct full remote path with app name
           REMOTE_PATH="$REMOTE_BASE_PATH/app/$app"
           BACKUP_PATH="/data/backup"
@@ -220,12 +205,6 @@ spec:
           # 转义commit message中的特殊字符
           ESCAPED_COMMIT_MESSAGE=$(echo "$COMMIT_MESSAGE" | sed 's/"/\\"/g')
           
-          # 正确处理BUILD_TIME中的特殊字符
-          BUILD_TIME_FORMATTED=$(echo "$BUILD_TIME" | sed 's/T/ /g' | sed 's/+/\\+/g')
-          
-          # 转义commit message中的特殊字符
-          ESCAPED_COMMIT_MESSAGE=$(echo "$COMMIT_MESSAGE" | sed 's/"/\\"/g')
-          
           # Create meta content
           echo "# 构建元数据信息" > /tmp/meta_content.txt
           echo "软件版本号: $app\_$BUILD_TIME_FORMATTED" >> /tmp/meta_content.txt
@@ -256,11 +235,9 @@ spec:
           "
           
           echo "Successfully deployed app $app"
-        done < /tmp/apps.txt
-        echo "Debug: Finished processing all apps from the list"
-        echo "Debug: Total apps processed: $app_count"
+        done
 
         # Clean up temporary files
-        rm -f /tmp/temp_key /tmp/apps.txt /tmp/meta_content.txt
+        rm -f /tmp/temp_key /tmp/meta_content.txt
 
         echo "All apps deployed successfully"
