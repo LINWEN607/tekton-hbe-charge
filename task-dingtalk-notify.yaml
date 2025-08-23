@@ -5,9 +5,6 @@ metadata:
   namespace: cicd
 spec:
   params:
-    - name: status
-      type: string
-      description: Build status (Succeeded, Failed, Cancelled)
     - name: project-name
       type: string
       description: Project name
@@ -26,9 +23,6 @@ spec:
     - name: commit-author
       type: string
       description: Commit author
-    - name: duration
-      type: string
-      description: Build duration
     - name: build-user
       type: string
       description: User who triggered the build
@@ -47,8 +41,6 @@ spec:
             secretKeyRef:
               name: dingtalk-webhook-secret
               key: secret-token
-        - name: STATUS
-          value: "$(params.status)"
         - name: PROJECT_NAME
           value: "$(params.project-name)"
         - name: JOB_NAME
@@ -61,8 +53,6 @@ spec:
           value: "$(params.commit-message)"
         - name: COMMIT_AUTHOR
           value: "$(params.commit-author)"
-        - name: DURATION
-          value: "$(params.duration)"
         - name: BUILD_USER
           value: "$(params.build-user)"
         - name: TZ
@@ -98,15 +88,22 @@ spec:
         fi
 
         # 直接使用注入的环境变量（无需重复赋值）
-        STATUS="$STATUS"
         PROJECT_NAME="$PROJECT_NAME"
         JOB_NAME="$JOB_NAME"
         APPS_TO_BUILD="$APPS_TO_BUILD"
         COMMIT_ID="$COMMIT_ID"
         COMMIT_MESSAGE="$COMMIT_MESSAGE"
         COMMIT_AUTHOR="$COMMIT_AUTHOR"
-        DURATION="$DURATION"
         BUILD_USER="$BUILD_USER"
+
+        # 从ConfigMap获取流水线状态和持续时间
+        echo "Getting PipelineRun status and duration from ConfigMap..."
+        STATUS=$(kubectl get configmap pipeline-status-"$JOB_NAME" -o jsonpath='{.data.status}' 2>/dev/null || echo "Unknown")
+        DURATION=$(kubectl get configmap pipeline-status-"$JOB_NAME" -o jsonpath='{.data.duration}' 2>/dev/null || echo "Unknown")
+        DURATION_TEXT="${DURATION} seconds"
+
+        echo "PipelineRun Status: $STATUS"
+        echo "PipelineRun Duration: $DURATION_TEXT"
 
         echo "Debug: All parameters extracted successfully"
         echo "STATUS: $STATUS"
