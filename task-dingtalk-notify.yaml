@@ -66,8 +66,6 @@ spec:
           value: "$(params.commit-author)"
         - name: BUILD_USER
           value: "$(params.build-user)"
-        - name: PIPELINE_RUN_STATUS
-          value: "$(params.pipelineRun-status)"
         - name: PIPELINE_RUN_NAMESPACE
           value: "$(params.pipelineRun-namespace)"
         - name: PIPELINE_RUN_UID
@@ -78,14 +76,17 @@ spec:
         #!/bin/sh
         set -e
 
-        # 从工作空间中读取PipelineRun状态
+        # 输出pipelineRunStatus.json文件内容
         PIPELINE_STATUS_FILE="$(workspaces.source.path)/pipelineRunStatus.json"
+        echo "PipelineRun Status File Content:"
         if [ -f "$PIPELINE_STATUS_FILE" ]; then
+          cat "$PIPELINE_STATUS_FILE"
           PIPELINE_RUN_STATUS=$(cat "$PIPELINE_STATUS_FILE")
         else
+          echo "File not found: $PIPELINE_STATUS_FILE"
           PIPELINE_RUN_STATUS="Unknown"
         fi
-        
+
         # 输出PipelineRun信息到日志
         echo "PipelineRun Information:"
         echo "  Name: $JOB_NAME"
@@ -128,7 +129,6 @@ spec:
         BUILD_USER="$BUILD_USER"
         PIPELINE_RUN_NAMESPACE="$PIPELINE_RUN_NAMESPACE"
         PIPELINE_RUN_UID="$PIPELINE_RUN_UID"
-        PIPELINE_RUN_STATUS="$PIPELINE_RUN_STATUS"
 
         # 直接通过kubectl获取PipelineRun状态和持续时间
         echo "Getting PipelineRun status and duration directly with kubectl..."
