@@ -112,7 +112,7 @@ spec:
         name: dingtalk-notify
       params:
         - name: status
-          value: "Completed"
+          value: "$(params.status)"
         - name: project-name
           value: "$(tasks.pull-and-detect.results.project-name)"
         - name: job-name
@@ -126,6 +126,6 @@ spec:
         - name: commit-author
           value: "$(params.commit-author)"
         - name: duration
-          value: "0s"
+          value: "$(params.duration)"
         - name: build-user
           value: root

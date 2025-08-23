@@ -121,7 +121,7 @@ spec:
 
         # 获取手机号（根据提交者匹配）
         case "$COMMIT_AUTHOR" in
-          "lins")
+          "Administrator")
             PHONE_NUMBER="13612373427"
             ;;
           "dlcios")
