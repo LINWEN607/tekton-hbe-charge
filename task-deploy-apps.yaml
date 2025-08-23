@@ -41,7 +41,7 @@ spec:
           value: C
         - name: LANG
           value: C
-      script: |
+      script: |-
         #!/bin/sh
         set -e
 
@@ -142,30 +142,30 @@ spec:
 
           # 1. Stop service
           echo "Stopping service for app $app..."
-          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT "
-            echo 'Stopping service hbecharge_$app...'
-            systemctl stop hbecharge_$app || echo 'Service stop failed or service not running'
-          "
+          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT '
+            echo "Stopping service hbecharge_$app..."
+            systemctl stop hbecharge_$app || echo "Service stop failed or service not running"
+          '
 
           # 2. Backup existing files
           echo "Backing up existing files for app $app..."
-          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT "
-            BASE_NAME='hbe-charge'
-            DEPLOY_PATH='$REMOTE_PATH'
-            FILE_PATH=\"\$DEPLOY_PATH/main\"
-            echo 'Backing up files...'
-            if [ -f \"\$FILE_PATH\" ]; then
+          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT '
+            BASE_NAME="hbe-charge"
+            DEPLOY_PATH="$REMOTE_PATH"
+            FILE_PATH="$DEPLOY_PATH/main"
+            echo "Backing up files..."
+            if [ -f "$FILE_PATH" ]; then
               mkdir -p $BACKUP_PATH/hbe-charge/$app
-              TIMESTAMP=\$(date +%Y%m%d%H%M%S)
-              BACKUP_FILE=\"$BACKUP_PATH/hbe-charge/$app/\$BASE_NAME-\$TIMESTAMP\"
-              cp \"\$FILE_PATH\" \"\$BACKUP_FILE\"
-              echo \"Backed up file to: \$BACKUP_FILE\"
-              ls -t $BACKUP_PATH/hbe-charge/$app/\$BASE_NAME-* 2>/dev/null | tail -n +4 | xargs -r rm -f
-              echo 'Cleaned up old backup files'
+              TIMESTAMP=$(date +%Y%m%d%H%M%S)
+              BACKUP_FILE="$BACKUP_PATH/hbe-charge/$app/$BASE_NAME-$TIMESTAMP"
+              cp "$FILE_PATH" "$BACKUP_FILE"
+              echo "Backed up file to: $BACKUP_FILE"
+              ls -t $BACKUP_PATH/hbe-charge/$app/$BASE_NAME-* 2>/dev/null | tail -n +4 | xargs -r rm -f
+              echo "Cleaned up old backup files"
             else
-              echo 'No existing file found to backup'
+              echo "No existing file found to backup"
             fi
-          "
+          '
 
           # 3. Transfer new files - ONLY transfer the main executable file
           echo "Transferring main executable file for app $app..."
@@ -175,7 +175,7 @@ spec:
             
             # Get file size and hash before transfer
             FILE_SIZE=$(stat -c%s "app/$app/main")
-            FILE_HASH=$(sha256sum "app/$app/main" | cut -d' ' -f1)
+            FILE_HASH=$(sha256sum "app/$app/main" | cut -d" " -f1)
             echo "File size: $FILE_SIZE bytes"
             echo "File hash: $FILE_HASH"
             
@@ -188,29 +188,32 @@ spec:
 
           # 4. Start service
           echo "Starting service for app $app..."
-          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT "
-            echo 'Starting service hbecharge_$app...'
+          ssh -o StrictHostKeyChecking=no -i /tmp/temp_key root@$HOST -p $PORT '
+            echo "Starting service hbecharge_$app..."
             systemctl start hbecharge_$app
-          "
+          '
 
           # 5. Create or update meta file
           echo "Updating meta file for app $app..."
           BUILD_TIME_FORMATTED=$(echo "$BUILD_TIME" | sed 's/T/ /' | sed 's/+/\+/')
           
-          # Create meta content and transfer it directly
-          echo "# 构建元数据信息
-        软件版本号: $app\_$BUILD_TIME_FORMATTED
-        发布日期和时间: $BUILD_TIME_FORMATTED
-        归属的项目: $PROJECT_NAME
-        代码仓库: $GIT_URL
-        分支: $BRANCH_NAME
-        对应 revision: $GIT_COMMIT
-        二进制文件大小: $FILE_SIZE bytes
-        二进制文件 hash(sha256): $FILE_HASH
-        主要修改描述: $COMMIT_MESSAGE
-
-        构建时间: $BUILD_TIME_FORMATTED
-        构建状态: SUCCESS" | scp -i /tmp/temp_key -P $PORT -o StrictHostKeyChecking=no - root@$HOST:$REMOTE_PATH/meta.log
+          # Create meta content
+          echo "# 构建元数据信息" > /tmp/meta_content.txt
+          echo "软件版本号: $app\_$BUILD_TIME_FORMATTED" >> /tmp/meta_content.txt
+          echo "发布日期和时间: $BUILD_TIME_FORMATTED" >> /tmp/meta_content.txt
+          echo "归属的项目: $PROJECT_NAME" >> /tmp/meta_content.txt
+          echo "代码仓库: $GIT_URL" >> /tmp/meta_content.txt
+          echo "分支: $BRANCH_NAME" >> /tmp/meta_content.txt
+          echo "对应 revision: $GIT_COMMIT" >> /tmp/meta_content.txt
+          echo "二进制文件大小: $FILE_SIZE bytes" >> /tmp/meta_content.txt
+          echo "二进制文件 hash(sha256): $FILE_HASH" >> /tmp/meta_content.txt
+          echo "主要修改描述: $COMMIT_MESSAGE" >> /tmp/meta_content.txt
+          echo "" >> /tmp/meta_content.txt
+          echo "构建时间: $BUILD_TIME_FORMATTED" >> /tmp/meta_content.txt
+          echo "构建状态: SUCCESS" >> /tmp/meta_content.txt
+          
+          # Transfer metadata file to remote server
+          scp -i /tmp/temp_key -P $PORT -o StrictHostKeyChecking=no /tmp/meta_content.txt root@$HOST:$REMOTE_PATH/meta.log
           
           # Verify the meta file was transferred
           echo "Verifying meta file on remote server:"
@@ -227,6 +230,6 @@ spec:
         done < /tmp/apps.txt
 
         # Clean up temporary files
-        rm -f /tmp/temp_key /tmp/apps.txt
+        rm -f /tmp/temp_key /tmp/apps.txt /tmp/meta_content.txt
 
         echo "All apps deployed successfully"
