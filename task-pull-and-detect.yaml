@@ -95,7 +95,7 @@ spec:
 
         # 检查是否存在HEAD~1提交
         if ! git rev-parse HEAD~1 >/dev/null 2>&1; then
-          echo "Warning: No previous commit found, using HEAD for change detection"
+          echo "Warning: No previous commit found, no modules will be built"
           # 创建一个空的更改文件列表
           touch /tmp/changed-files.txt
         else
@@ -108,10 +108,10 @@ spec:
         echo "Changed files:"
         cat /tmp/changed-files.txt
 
-        # 如果没有更改的文件，则默认构建所有模块
+        # 如果没有更改的文件，则不构建任何模块
         if [ ! -s /tmp/changed-files.txt ]; then
-          echo "No changed files detected, building all modules by default"
-          echo "backend,csms1.6,csms2.0.1,frontend,jobs" > $(results.apps-to-build.path)
+          echo "No changed files detected, no modules will be built"
+          echo -n "" > $(results.apps-to-build.path)
           exit 0
         fi
 
@@ -174,10 +174,10 @@ spec:
 
         echo "Modules string after trim: $MODULES"
 
-        # 如果没有检测到模块，则构建所有模块
+        # 如果没有检测到模块，则不构建任何模块
         if [ -z "$MODULES" ]; then
-          echo "No modules detected for building, building all modules by default"
-          MODULES="backend,csms1.6,csms2.0.1,frontend,jobs"
+          echo "No modules detected for building"
+          MODULES=""
         fi
 
         echo -n "$MODULES" > $(results.apps-to-build.path)
