@@ -77,8 +77,9 @@ spec:
         set -e
 
 
-        # 获取状态信息
-        PIPELINE_RUN_STATUS=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.conditions[0].reason}' 2>/dev/null || echo "Unknown")
+        # 获取部署任务状态信息
+        DEPLOY_TASK_NAME="$JOB_NAME-deploy-apps-$(echo $RANDOM | md5sum | head -c 6)"
+        DEPLOY_TASK_STATUS=$(kubectl get taskrun -l tekton.dev/pipelineTask=deploy-apps,tekton.dev/pipelineRun="$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.items[0].status.conditions[0].reason}' 2>/dev/null || echo "Unknown")
 
 
         echo "Debug: Checking environment variables"
@@ -114,11 +115,83 @@ spec:
         echo "COMMIT_ID: $COMMIT_ID"
         echo "COMMIT_MESSAGE: $COMMIT_MESSAGE"
         echo "COMMIT_AUTHOR: $COMMIT_AUTHOR"
-        echo "DURATION: $DURATION"
         echo "BUILD_USER: $BUILD_USER"
-        echo "PIPELINE_RUN_STATUS: $PIPELINE_RUN_STATUS"
+        echo "DEPLOY_TASK_STATUS: $DEPLOY_TASK_STATUS"
         echo "PIPELINE_RUN_NAMESPACE: $PIPELINE_RUN_NAMESPACE"
         echo "PIPELINE_RUN_UID: $PIPELINE_RUN_UID"
+
+        # 获取开始和完成时间
+        START_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")
+        COMPLETION_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.completionTime}' 2>/dev/null || echo "")
+
+        # 使用Python解析时间戳并计算持续时间
+        DURATION_TEXT="Unknown"
+        if [ -n "$START_TIME" ]; then
+          # 使用Python解析开始时间
+          START_SECONDS=$(python3 -c "
+        import datetime
+        try:
+            start_time = '$START_TIME'
+            if '.' in start_time and '+' in start_time:
+                # 处理包含微秒和时区的时间格式，如: 2024-08-23T10:30:15.123456+08:00
+                dt = datetime.datetime.strptime(start_time.split('.')[0], '%Y-%m-%dT%H:%M:%S')
+            elif '.' in start_time:
+                # 处理包含微秒但没有时区的时间格式
+                dt = datetime.datetime.strptime(start_time.split('.')[0], '%Y-%m-%dT%H:%M:%S')
+            else:
+                # 处理标准时间格式
+                dt = datetime.datetime.strptime(start_time.split('+')[0].split('-')[0], '%Y-%m-%dT%H:%M:%S')
+            print(int(dt.timestamp()))
+        except Exception as e:
+            print('0')
+        " 2>/dev/null || echo "0")
+          
+          if [ "$START_SECONDS" -gt 0 ] 2>/dev/null; then
+            if [ -n "$COMPLETION_TIME" ]; then
+              # 使用Python解析完成时间
+              COMPLETION_SECONDS=$(python3 -c "
+        import datetime
+        try:
+            completion_time = '$COMPLETION_TIME'
+            if '.' in completion_time and '+' in completion_time:
+                # 处理包含微秒和时区的时间格式
+                dt = datetime.datetime.strptime(completion_time.split('.')[0], '%Y-%m-%dT%H:%M:%S')
+            elif '.' in completion_time:
+                # 处理包含微秒但没有时区的时间格式
+                dt = datetime.datetime.strptime(completion_time.split('.')[0], '%Y-%m-%dT%H:%M:%S')
+            else:
+                # 处理标准时间格式
+                dt = datetime.datetime.strptime(completion_time.split('+')[0].split('-')[0], '%Y-%m-%dT%H:%M:%S')
+            print(int(dt.timestamp()))
+        except Exception as e:
+            print('0')
+        " 2>/dev/null || echo "0")
+              
+              if [ "$COMPLETION_SECONDS" -gt 0 ] 2>/dev/null; then
+                DURATION=$((COMPLETION_SECONDS - START_SECONDS))
+                # 格式化时间为 HH:MM:SS 格式
+                HOURS=$((DURATION / 3600))
+                MINUTES=$(((DURATION % 3600) / 60))
+                SECONDS=$((DURATION % 60))
+                DURATION_TEXT=$(printf "%02d:%02d:%02d" $HOURS $MINUTES $SECONDS)
+              fi
+            else
+              # 流水线仍在运行，计算到当前时间的持续时间
+              CURRENT_SECONDS=$(date +%s)
+              DURATION=$((CURRENT_SECONDS - START_SECONDS))
+              # 格式化时间为 HH:MM:SS 格式
+              HOURS=$((DURATION / 3600))
+              MINUTES=$(((DURATION % 3600) / 60))
+              SECONDS=$((DURATION % 60))
+              DURATION_TEXT=$(printf "%02d:%02d:%02d (运行中)" $HOURS $MINUTES $SECONDS)
+            fi
+          fi
+        fi
+
+        echo "Debug: Time calculation results"
+        echo "Start Time: $START_TIME"
+        echo "Completion Time: $COMPLETION_TIME"
+        echo "Duration Text: $DURATION_TEXT"
 
         # 获取手机号（根据提交者匹配）
         case "$COMMIT_AUTHOR" in
@@ -141,10 +214,10 @@ spec:
 
         echo "PHONE_NUMBER: $PHONE_NUMBER"
 
-        # 根据状态设置标题和内容
+        # 根据部署任务状态设置标题和内容
         # 简化状态判断：只保留成功和失败两种状态
-        if [ "$PIPELINE_RUN_STATUS" = "Running" ]; then
-          # 如果状态为Running，则认为构建成功
+        if [ "$DEPLOY_TASK_STATUS" = "Succeeded" ]; then
+          # 如果部署任务成功，则认为构建成功
           TITLE="构建成功通知"
           STATUS_TEXT="构建成功"
         else
@@ -159,7 +232,7 @@ spec:
         MESSAGE="### $STATUS_TEXT\n\n- **项目名称**：$PROJECT_NAME\n- **任务名称**：$JOB_NAME\n- **构建服务**：$APPS_TO_BUILD\n- **任务状态**：$STATUS_TEXT\n- **任务持续时间**：$DURATION_TEXT\n- **Commit ID**：$COMMIT_ID\n- **Commit 信息**：$COMMIT_MESSAGE\n- **修改人**：$COMMIT_AUTHOR\n\n> 构建时间：$TIMESTAMP\n> 构建人：$BUILD_USER\n\n**操作建议**："
 
         # 添加操作建议
-        if [ "$PIPELINE_RUN_STATUS" = "Running" ]; then
+        if [ "$DEPLOY_TASK_STATUS" = "Succeeded" ]; then
           MESSAGE="$MESSAGE\n- 可到对应项目分支的环境测试验证功能。（/data/backup/hbe-charge/服务名称）此路径备份此前三个版本的编译文件，可按时间戳区分"
         else
           MESSAGE="$MESSAGE\n- 请联系林文进行排查"
