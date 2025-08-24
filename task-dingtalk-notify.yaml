@@ -163,17 +163,6 @@ spec:
           kubectl get pipelinerun -n "$PIPELINE_RUN_NAMESPACE" 2>&1 || echo "Cannot list pipelineruns"
         fi
 
-        # 输出 PipelineRun 的完整 YAML 信息到日志
-        echo "Debug: PipelineRun full YAML information"
-        echo "JOB_NAME: $JOB_NAME"
-        echo "PIPELINE_RUN_NAMESPACE: $PIPELINE_RUN_NAMESPACE"
-        if kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o yaml 2>&1; then
-          echo "Debug: Successfully retrieved PipelineRun YAML"
-        else
-          echo "Debug: Failed to retrieve PipelineRun YAML"
-          kubectl get pipelinerun -n "$PIPELINE_RUN_NAMESPACE" 2>&1 || echo "Cannot list pipelineruns"
-        fi
-
         # 获取 PipelineRun 的 startTime 作为构建时间
         START_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")
         
@@ -186,17 +175,22 @@ spec:
         fi
 
         # 计算系统时间和 startTime 的时间差作为任务持续时间
+        DURATION_TEXT="Unknown"
         if [ -n "$START_TIME" ]; then
+          # 获取开始时间的秒数
           START_SECONDS=$(date -d "$START_TIME" +%s 2>/dev/null || echo "0")
+          # 获取当前时间的秒数
           CURRENT_SECONDS=$(date +%s)
-          if [ "$START_SECONDS" -gt 0 ]; then
+          
+          # 确保时间解析成功且合理
+          if [ "$START_SECONDS" -gt 0 ] 2>/dev/null && [ "$CURRENT_SECONDS" -ge "$START_SECONDS" ] 2>/dev/null; then
             DURATION=$((CURRENT_SECONDS - START_SECONDS))
-            DURATION_TEXT=$(printf '%dh:%dm:%ds' $((DURATION/3600)) $(( (DURATION%3600)/60 )) $((DURATION%60)) )
-          else
-            DURATION_TEXT="Unknown"
+            # 格式化持续时间显示 (Xd Xh Xm)
+            DAYS=$((DURATION / 86400))
+            HOURS=$(( (DURATION % 86400) / 3600))
+            MINUTES=$(( (DURATION % 3600) / 60))
+            DURATION_TEXT="${DAYS}d ${HOURS}h ${MINUTES}m"
           fi
-        else
-          DURATION_TEXT="Unknown"
         fi
 
         echo "Debug: Time calculation results"
