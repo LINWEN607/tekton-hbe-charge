@@ -154,7 +154,14 @@ spec:
 
         # 输出 PipelineRun 的完整 YAML 信息到日志
         echo "Debug: PipelineRun full YAML information"
-        kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o yaml
+        echo "JOB_NAME: $JOB_NAME"
+        echo "PIPELINE_RUN_NAMESPACE: $PIPELINE_RUN_NAMESPACE"
+        if kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o yaml; then
+          echo "Debug: Successfully retrieved PipelineRun YAML"
+        else
+          echo "Debug: Failed to retrieve PipelineRun YAML"
+          kubectl get pipelinerun -n "$PIPELINE_RUN_NAMESPACE" || echo "Cannot list pipelineruns"
+        fi
 
         # 使用GitLab webhook推送时间作为构建时间
         START_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")       
