@@ -152,13 +152,18 @@ spec:
           STATUS_TEXT="构建失败"
         fi
 
+        # 输出 PipelineRun 的完整 YAML 信息到日志
+        echo "Debug: PipelineRun full YAML information"
+        kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o yaml
+
         # 使用GitLab webhook推送时间作为构建时间
-        START_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")
+        START_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")       
         TIMESTAMP=$START_TIME
 
         echo "Debug: Time calculation results"
         echo "START_TIME: $START_TIME"
         echo "TIMESTAMP: $TIMESTAMP"
+
 
         # 构建消息内容
         MESSAGE="### $STATUS_TEXT\n\n- **项目名称**：$PROJECT_NAME\n- **任务名称**：$JOB_NAME\n- **构建服务**：$APPS_TO_BUILD\n- **任务状态**：$STATUS_TEXT\n- **任务持续时间**：$DURATION_TEXT\n- **Commit ID**：$COMMIT_ID\n- **Commit 信息**：$COMMIT_MESSAGE\n- **修改人**：$COMMIT_AUTHOR\n\n> 构建时间：$TIMESTAMP\n> 构建人：$BUILD_USER\n\n**操作建议**："
