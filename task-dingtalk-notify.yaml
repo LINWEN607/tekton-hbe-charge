@@ -118,103 +118,8 @@ spec:
         echo "PIPELINE_RUN_NAMESPACE: $PIPELINE_RUN_NAMESPACE"
         echo "PIPELINE_RUN_UID: $PIPELINE_RUN_UID"
 
-        # 获取开始和完成时间
-        START_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")
-        COMPLETION_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.completionTime}' 2>/dev/null || echo "")
 
-        # 使用新的方法计算三个核心TaskRun的总持续时间
-        DURATION_TEXT="Unknown"
-        TOTAL_DURATION_SECONDS=0
-        
-        # 定义三个核心任务的名称
-        CORE_TASKS="pull-and-detect build-apps deploy-apps"
-        
-        # 遍历每个核心任务并计算持续时间
-        for TASK_NAME in $CORE_TASKS; do
-          echo "Processing core task: $TASK_NAME"
-          
-          # 获取该任务的TaskRun（基于PipelineRun标签和任务名称标签）
-          TASKRUN_NAME=$(kubectl get taskruns -l tekton.dev/pipelineRun="$JOB_NAME",tekton.dev/pipelineTask="$TASK_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || echo "")
-          
-          if [ -n "$TASKRUN_NAME" ]; then
-            echo "Found TaskRun for $TASK_NAME: $TASKRUN_NAME"
-            
-            # 获取TaskRun的开始和完成时间
-            TASK_START_TIME=$(kubectl get taskrun "$TASKRUN_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")
-            TASK_COMPLETION_TIME=$(kubectl get taskrun "$TASKRUN_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.completionTime}' 2>/dev/null || echo "")
-            
-            echo "$TASK_NAME - Start: $TASK_START_TIME, Completion: $TASK_COMPLETION_TIME"
-            
-            if [ -n "$TASK_START_TIME" ] && [ -n "$TASK_COMPLETION_TIME" ]; then
-              # 使用Python解析开始时间
-              TASK_START_SECONDS=$(python3 -c "
-        import datetime
-        try:
-            start_time = '$TASK_START_TIME'
-            if '.' in start_time and '+' in start_time:
-                # 处理包含微秒和时区的时间格式，如: 2024-08-23T10:30:15.123456+08:00
-                dt = datetime.datetime.strptime(start_time.split('.')[0], '%Y-%m-%dT%H:%M:%S')
-            elif '.' in start_time:
-                # 处理包含微秒但没有时区的时间格式
-                dt = datetime.datetime.strptime(start_time.split('.')[0], '%Y-%m-%dT%H:%M:%S')
-            else:
-                # 处理标准时间格式
-                dt = datetime.datetime.strptime(start_time.split('+')[0].split('-')[0], '%Y-%m-%dT%H:%M:%S')
-            print(int(dt.timestamp()))
-        except Exception as e:
-            print('0')
-        " 2>/dev/null || echo "0")
-              
-              # 使用Python解析完成时间
-              TASK_COMPLETION_SECONDS=$(python3 -c "
-        import datetime
-        try:
-            completion_time = '$TASK_COMPLETION_TIME'
-            if '.' in completion_time and '+' in completion_time:
-                # 处理包含微秒和时区的时间格式
-                dt = datetime.datetime.strptime(completion_time.split('.')[0], '%Y-%m-%dT%H:%M:%S')
-            elif '.' in completion_time:
-                # 处理包含微秒但没有时区的时间格式
-                dt = datetime.datetime.strptime(completion_time.split('.')[0], '%Y-%m-%dT%H:%M:%S')
-            else:
-                # 处理标准时间格式
-                dt = datetime.datetime.strptime(completion_time.split('+')[0].split('-')[0], '%Y-%m-%dT%H:%M:%S')
-            print(int(dt.timestamp()))
-        except Exception as e:
-            print('0')
-        " 2>/dev/null || echo "0")
-              
-              if [ "$TASK_START_SECONDS" -gt 0 ] 2>/dev/null && [ "$TASK_COMPLETION_SECONDS" -gt 0 ] 2>/dev/null; then
-                TASK_DURATION=$((TASK_COMPLETION_SECONDS - TASK_START_SECONDS))
-                TOTAL_DURATION_SECONDS=$((TOTAL_DURATION_SECONDS + TASK_DURATION))
-                echo "$TASK_NAME duration: $TASK_DURATION seconds"
-              else
-                echo "Failed to parse timestamps for $TASK_NAME"
-              fi
-            else
-              echo "Missing start or completion time for $TASK_NAME"
-            fi
-          else
-            echo "No TaskRun found for task: $TASK_NAME"
-          fi
-        done
-        
-        # 格式化总持续时间为 HH:MM:SS 格式
-        if [ $TOTAL_DURATION_SECONDS -gt 0 ]; then
-          HOURS=$((TOTAL_DURATION_SECONDS / 3600))
-          MINUTES=$(((TOTAL_DURATION_SECONDS % 3600) / 60))
-          SECONDS=$((TOTAL_DURATION_SECONDS % 60))
-          DURATION_TEXT=$(printf "%02d:%02d:%02d" $HOURS $MINUTES $SECONDS)
-          echo "Total duration of core tasks: $TOTAL_DURATION_SECONDS seconds ($DURATION_TEXT)"
-        else
-          echo "Unable to calculate duration for core tasks"
-          DURATION_TEXT="Unknown"
-        fi
 
-        echo "Debug: Time calculation results"
-        echo "Start Time: $START_TIME"
-        echo "Completion Time: $COMPLETION_TIME"
-        echo "Duration Text: $DURATION_TEXT"
 
         # 获取手机号（根据提交者匹配）
         case "$COMMIT_AUTHOR" in
@@ -249,7 +154,8 @@ spec:
           STATUS_TEXT="构建失败"
         fi
 
-        TIMESTAMP=$(date +"%Y-%m-%d %H:%M:%S")
+        # 使用GitLab webhook推送时间作为构建时间
+        TIMESTAMP=$START_TIME
 
         # 构建消息内容
         MESSAGE="### $STATUS_TEXT\n\n- **项目名称**：$PROJECT_NAME\n- **任务名称**：$JOB_NAME\n- **构建服务**：$APPS_TO_BUILD\n- **任务状态**：$STATUS_TEXT\n- **任务持续时间**：$DURATION_TEXT\n- **Commit ID**：$COMMIT_ID\n- **Commit 信息**：$COMMIT_MESSAGE\n- **修改人**：$COMMIT_AUTHOR\n\n> 构建时间：$TIMESTAMP\n> 构建人：$BUILD_USER\n\n**操作建议**："
