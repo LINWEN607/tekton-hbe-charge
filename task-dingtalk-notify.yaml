@@ -76,11 +76,9 @@ spec:
         #!/bin/sh
         set -e
 
-
         # 获取部署任务状态信息
         DEPLOY_TASK_NAME="$JOB_NAME-deploy-apps-$(echo $RANDOM | md5sum | head -c 6)"
         DEPLOY_TASK_STATUS=$(kubectl get taskrun -l tekton.dev/pipelineTask=deploy-apps,tekton.dev/pipelineRun="$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.items[0].status.conditions[0].reason}' 2>/dev/null || echo "Unknown")
-
 
         # 验证关键参数是否存在
         if [ -z "${WEBHOOK_URL}" ]; then
@@ -115,9 +113,6 @@ spec:
         echo "DEPLOY_TASK_STATUS: $DEPLOY_TASK_STATUS"
         echo "PIPELINE_RUN_NAMESPACE: $PIPELINE_RUN_NAMESPACE"
         echo "PIPELINE_RUN_UID: $PIPELINE_RUN_UID"
-
-
-
 
         # 获取手机号（根据提交者匹配）
         case "$COMMIT_AUTHOR" in
@@ -165,11 +160,22 @@ spec:
 
         # 获取 PipelineRun 的 startTime 作为构建时间
         START_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")
-        
-        # 将 startTime 转换为正常时间格式 (YYYY-MM-DD HH:MM:SS)
+
+        # 使用 Python 解析和格式化时间
         if [ -n "$START_TIME" ]; then
-          # 使用 date 命令转换时间格式
-          TIMESTAMP=$(date -d "$START_TIME" +"%Y-%m-%d %H:%M:%S" 2>/dev/null || echo "$START_TIME")
+          # 使用 Python 转换时间格式 (UTC 到 Asia/Shanghai)
+          TIMESTAMP=$(python3 -c "
+        import datetime
+        try:
+            # 解析 UTC 时间
+            utc_time = datetime.datetime.strptime('$START_TIME', '%Y-%m-%dT%H:%M:%SZ')
+            # 添加时区信息并转换为上海时区
+            utc_time = utc_time.replace(tzinfo=datetime.timezone.utc)
+            shanghai_time = utc_time.astimezone(datetime.timezone(datetime.timedelta(hours=8)))
+            print(shanghai_time.strftime('%Y-%m-%d %H:%M:%S'))
+        except Exception as e:
+            print('$START_TIME')
+        " 2>/dev/null || echo "$START_TIME")
         else
           TIMESTAMP=$(date +"%Y-%m-%d %H:%M:%S")
         fi
@@ -177,27 +183,30 @@ spec:
         # 计算系统时间和 startTime 的时间差作为任务持续时间
         DURATION_TEXT="Unknown"
         if [ -n "$START_TIME" ]; then
-          # 获取开始时间的秒数
-          START_SECONDS=$(date -d "$START_TIME" +%s 2>/dev/null || echo "0")
-          # 获取当前时间的秒数
-          CURRENT_SECONDS=$(date +%s)
-          
-          # 确保时间解析成功且合理
-          if [ "$START_SECONDS" -gt 0 ] 2>/dev/null && [ "$CURRENT_SECONDS" -ge "$START_SECONDS" ] 2>/dev/null; then
-            DURATION=$((CURRENT_SECONDS - START_SECONDS))
-            # 格式化持续时间显示 (Xd Xh Xm)
-            DAYS=$((DURATION / 86400))
-            HOURS=$(( (DURATION % 86400) / 3600))
-            MINUTES=$(( (DURATION % 3600) / 60))
-            DURATION_TEXT="${DAYS}d ${HOURS}h ${MINUTES}m"
-          fi
+          # 使用 Python 计算时间差
+          DURATION_TEXT=$(python3 -c "
+        import datetime
+        try:
+            # 解析 UTC 时间
+            utc_time = datetime.datetime.strptime('$START_TIME', '%Y-%m-%dT%H:%M:%SZ')
+            # 获取当前时间
+            current_time = datetime.datetime.utcnow()
+            # 计算时间差（秒）
+            duration = (current_time - utc_time).total_seconds()
+            # 转换为天、小时、分钟
+            days = int(duration // 86400)
+            hours = int((duration % 86400) // 3600)
+            minutes = int((duration % 3600) // 60)
+            print('{}d {}h {}m'.format(days, hours, minutes))
+        except Exception as e:
+            print('Unknown')
+        " 2>/dev/null || echo "Unknown")
         fi
 
         echo "Debug: Time calculation results"
         echo "START_TIME: $START_TIME"
         echo "TIMESTAMP: $TIMESTAMP"
         echo "DURATION_TEXT: $DURATION_TEXT"
-
 
         # 构建消息内容
         MESSAGE="### $STATUS_TEXT\n\n- **项目名称**：$PROJECT_NAME\n- **任务名称**：$JOB_NAME\n- **构建服务**：$APPS_TO_BUILD\n- **任务状态**：$STATUS_TEXT\n- **任务持续时间**：$DURATION_TEXT\n- **Commit ID**：$COMMIT_ID\n- **Commit 信息**：$COMMIT_MESSAGE\n- **修改人**：$COMMIT_AUTHOR\n\n> 构建时间：$TIMESTAMP\n> 构建人：$BUILD_USER\n\n**操作建议**："
