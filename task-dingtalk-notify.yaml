@@ -156,19 +156,35 @@ spec:
         echo "Debug: PipelineRun full YAML information"
         echo "JOB_NAME: $JOB_NAME"
         echo "PIPELINE_RUN_NAMESPACE: $PIPELINE_RUN_NAMESPACE"
-        if kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o yaml; then
+        if kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o yaml 2>&1; then
           echo "Debug: Successfully retrieved PipelineRun YAML"
         else
           echo "Debug: Failed to retrieve PipelineRun YAML"
-          kubectl get pipelinerun -n "$PIPELINE_RUN_NAMESPACE" || echo "Cannot list pipelineruns"
+          kubectl get pipelinerun -n "$PIPELINE_RUN_NAMESPACE" 2>&1 || echo "Cannot list pipelineruns"
         fi
 
         # 使用GitLab webhook推送时间作为构建时间
-        START_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.startTime}' 2>/dev/null || echo "")       
+        START_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.startTime}' 2>/dev/null || date -Iseconds)
+        END_TIME=$(kubectl get pipelinerun "$JOB_NAME" -n "$PIPELINE_RUN_NAMESPACE" -o jsonpath='{.status.completionTime}' 2>/dev/null || date -Iseconds)
+        
+        # 计算持续时间（以秒为单位）
+        START_TIMESTAMP=$(date -d "$START_TIME" +%s 2>/dev/null || echo "0")
+        END_TIMESTAMP=$(date -d "$END_TIME" +%s 2>/dev/null || echo "0")
+        
+        if [ "$START_TIMESTAMP" -gt 0 ] && [ "$END_TIMESTAMP" -gt 0 ]; then
+          DURATION=$((END_TIMESTAMP - START_TIMESTAMP))
+          DURATION_TEXT=$(printf '%dh:%dm:%ds' $((DURATION/3600)) $(( (DURATION%3600)/60 )) $((DURATION%60)) )
+        else
+          DURATION_TEXT="Unknown"
+        fi
+        
         TIMESTAMP=$START_TIME
 
         echo "Debug: Time calculation results"
         echo "START_TIME: $START_TIME"
+        echo "END_TIME: $END_TIME"
+        echo "DURATION: $DURATION seconds"
+        echo "DURATION_TEXT: $DURATION_TEXT"
         echo "TIMESTAMP: $TIMESTAMP"
 
 
