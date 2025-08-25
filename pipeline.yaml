@@ -53,6 +53,7 @@ spec:
   workspaces:
     - name: shared-workspace
     - name: credentials
+    - name: go-cache
   tasks:
     - name: pull-and-detect
       taskRef:
@@ -72,6 +73,8 @@ spec:
       workspaces:
         - name: source
           workspace: shared-workspace
+        - name: go-cache
+          workspace: go-cache
       params:
         - name: apps-to-build
           value: $(tasks.pull-and-detect.results.apps-to-build)
@@ -130,6 +133,3 @@ spec:
           value: "$(context.pipelineRun.namespace)"
         - name: pipelineRun-uid
           value: "$(context.pipelineRun.uid)"
-  volumes:
-    - name: go-cache
-      emptyDir: {}

@@ -10,6 +10,9 @@ spec:
       description: Comma-separated list of apps to build
   workspaces:
     - name: source
+    - name: go-cache
+      description: Go modules cache
+      optional: true
   results:
     - name: build-output
       description: Build output status
@@ -23,9 +26,6 @@ spec:
           value: https://goproxy.cn,direct
         - name: GOMODCACHE
           value: /go/pkg/mod
-      volumeMounts:
-        - name: go-cache
-          mountPath: /go/pkg/mod
       script: |
         #!/bin/sh
         set -e
@@ -86,6 +86,3 @@ spec:
         rm -f /tmp/apps.txt
         echo -n "Build successful" > $(results.build-output.path)
         echo "All modules built successfully"
-  volumes:
-    - name: go-cache
-      emptyDir: {}
