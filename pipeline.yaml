@@ -53,7 +53,6 @@ spec:
   workspaces:
     - name: shared-workspace
     - name: credentials
-    - name: go-cache
   tasks:
     - name: pull-and-detect
       taskRef:
@@ -74,7 +73,7 @@ spec:
         - name: source
           workspace: shared-workspace
         - name: go-cache
-          workspace: go-cache
+          workspace: shared-workspace
       params:
         - name: app-to-build
           value: $(tasks.pull-and-detect.results.app-1)
@@ -92,7 +91,7 @@ spec:
         - name: source
           workspace: shared-workspace
         - name: go-cache
-          workspace: go-cache
+          workspace: shared-workspace
       params:
         - name: app-to-build
           value: $(tasks.pull-and-detect.results.app-2)
@@ -110,7 +109,7 @@ spec:
         - name: source
           workspace: shared-workspace
         - name: go-cache
-          workspace: go-cache
+          workspace: shared-workspace
       params:
         - name: app-to-build
           value: $(tasks.pull-and-detect.results.app-3)
@@ -128,7 +127,7 @@ spec:
         - name: source
           workspace: shared-workspace
         - name: go-cache
-          workspace: go-cache
+          workspace: shared-workspace
       params:
         - name: app-to-build
           value: $(tasks.pull-and-detect.results.app-4)
@@ -146,7 +145,7 @@ spec:
         - name: source
           workspace: shared-workspace
         - name: go-cache
-          workspace: go-cache
+          workspace: shared-workspace
       params:
         - name: app-to-build
           value: $(tasks.pull-and-detect.results.app-5)

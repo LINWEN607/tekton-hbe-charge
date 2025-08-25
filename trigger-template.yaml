@@ -92,4 +92,3 @@ spec:
           - name: credentials
             secret:
               secretName: deployment-ssh-keys
-          # 移除了go-cache workspace定义
