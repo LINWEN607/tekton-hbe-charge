@@ -193,12 +193,12 @@ spec:
         
         # 将模块拆分为单独的结果
         if [ -n "$MODULES" ]; then
-          IFS=',' read -ra MODULE_ARRAY <<< "$MODULES"
-          echo -n "${MODULE_ARRAY[0]:-}" > $(results.app-1.path)
-          echo -n "${MODULE_ARRAY[1]:-}" > $(results.app-2.path)
-          echo -n "${MODULE_ARRAY[2]:-}" > $(results.app-3.path)
-          echo -n "${MODULE_ARRAY[3]:-}" > $(results.app-4.path)
-          echo -n "${MODULE_ARRAY[4]:-}" > $(results.app-5.path)
+          # 使用 tr 和 cut 命令来分割字符串，避免使用 here-string
+          echo -n "$MODULES" | cut -d',' -f1 | tr -d '\n' > $(results.app-1.path)
+          echo -n "$MODULES" | cut -d',' -f2 | tr -d '\n' > $(results.app-2.path)
+          echo -n "$MODULES" | cut -d',' -f3 | tr -d '\n' > $(results.app-3.path)
+          echo -n "$MODULES" | cut -d',' -f4 | tr -d '\n' > $(results.app-4.path)
+          echo -n "$MODULES" | cut -d',' -f5 | tr -d '\n' > $(results.app-5.path)
         else
           echo -n "" > $(results.app-1.path)
           echo -n "" > $(results.app-2.path)
