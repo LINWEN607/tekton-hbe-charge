@@ -10,7 +10,6 @@ spec:
       description: Comma-separated list of apps to build
   workspaces:
     - name: source
-    - name: go-cache
   results:
     - name: build-output
       description: Build output status
@@ -87,3 +86,6 @@ spec:
         rm -f /tmp/apps.txt
         echo -n "Build successful" > $(results.build-output.path)
         echo "All modules built successfully"
+  volumes:
+    - name: go-cache
+      emptyDir: {}
