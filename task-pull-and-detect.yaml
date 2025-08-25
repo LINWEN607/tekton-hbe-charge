@@ -18,16 +18,6 @@ spec:
       description: The project name extracted from git url
     - name: apps-to-build
       description: Comma-separated list of apps that need to be built
-    - name: app-1
-      description: First app to build
-    - name: app-2
-      description: Second app to build
-    - name: app-3
-      description: Third app to build
-    - name: app-4
-      description: Fourth app to build
-    - name: app-5
-      description: Fifth app to build
   steps:
     - name: pull-code-and-detect-modules
       image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/alpine/git:v2.49.0
@@ -191,21 +181,6 @@ spec:
         echo -n "$MODULES" > $(results.apps-to-build.path)
         echo "Modules to build: $MODULES"
         
-        # 将模块拆分为单独的结果
-        if [ -n "$MODULES" ]; then
-          # 使用 tr 和 cut 命令来分割字符串，避免使用 here-string
-          echo -n "$MODULES" | cut -d',' -f1 | tr -d '\n' > $(results.app-1.path)
-          echo -n "$MODULES" | cut -d',' -f2 | tr -d '\n' > $(results.app-2.path)
-          echo -n "$MODULES" | cut -d',' -f3 | tr -d '\n' > $(results.app-3.path)
-          echo -n "$MODULES" | cut -d',' -f4 | tr -d '\n' > $(results.app-4.path)
-          echo -n "$MODULES" | cut -d',' -f5 | tr -d '\n' > $(results.app-5.path)
-        else
-          echo -n "" > $(results.app-1.path)
-          echo -n "" > $(results.app-2.path)
-          echo -n "" > $(results.app-3.path)
-          echo -n "" > $(results.app-4.path)
-          echo -n "" > $(results.app-5.path)
-        fi
         
         # 确保脚本以成功状态退出
         exit 0
