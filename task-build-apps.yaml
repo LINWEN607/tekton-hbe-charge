@@ -10,9 +10,6 @@ spec:
       description: Comma-separated list of apps to build
   workspaces:
     - name: source
-    - name: go-cache
-      description: Go modules cache
-      optional: true
   results:
     - name: build-output
       description: Build output status
@@ -25,7 +22,7 @@ spec:
         - name: GOPROXY
           value: https://goproxy.cn,direct
         - name: GOMODCACHE
-          value: /go/pkg/mod
+          value: $(workspaces.source.path)/go-cache
       script: |
         #!/bin/sh
         set -e
@@ -38,6 +35,9 @@ spec:
           echo -n "Build successful" > $(results.build-output.path)
           exit 0
         fi
+
+        # 创建Go模块缓存目录
+        mkdir -p $(workspaces.source.path)/go-cache
 
         # 将apps列表写入临时文件并逐行处理，避免循环问题
         echo "$APPS" | tr ',' '\n' > /tmp/apps.txt

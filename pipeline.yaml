@@ -53,7 +53,7 @@ spec:
   workspaces:
     - name: shared-workspace
     - name: credentials
-    - name: go-cache
+    # 移除了go-cache workspace定义
   tasks:
     - name: pull-and-detect
       taskRef:
@@ -73,8 +73,7 @@ spec:
       workspaces:
         - name: source
           workspace: shared-workspace
-        - name: go-cache
-          workspace: go-cache
+        # 移除了go-cache workspace绑定
       params:
         - name: apps-to-build
           value: $(tasks.pull-and-detect.results.apps-to-build)
