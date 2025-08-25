@@ -4,8 +4,8 @@ metadata:
   name: tekton-triggers-gitlab-sa
   namespace: cicd
 secrets:
-- name: gitlab-webhook-secret
-- name: gitlab-pull-secret
+  - name: gitlab-webhook-secret
+  - name: gitlab-pull-secret
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -14,7 +14,16 @@ metadata:
 rules:
   # Permissions for every EventListener deployment to function
   - apiGroups: ["triggers.tekton.dev"]
-    resources: ["eventlisteners", "triggerbindings", "triggertemplates", "clustertriggerbindings", "clusterinterceptors", "triggers", "interceptors"]
+    resources:
+      [
+        "eventlisteners",
+        "triggerbindings",
+        "triggertemplates",
+        "clustertriggerbindings",
+        "clusterinterceptors",
+        "triggers",
+        "interceptors",
+      ]
     verbs: ["get", "list", "watch"]
   - apiGroups: [""]
     # secrets are only needed for Github/Gitlab interceptors, serviceaccounts only for per trigger authorization
@@ -24,6 +33,10 @@ rules:
   - apiGroups: ["tekton.dev"]
     resources: ["pipelineruns", "pipelineresources", "taskruns"]
     verbs: ["create"]
+  # 对于手动创建的 PVC，只需要读取权限
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["get", "list", "watch"] # 只需要读取权限，不需要创建/删除
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
