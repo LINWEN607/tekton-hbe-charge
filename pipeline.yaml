@@ -53,7 +53,7 @@ spec:
   workspaces:
     - name: shared-workspace
     - name: credentials
-    # 移除了go-cache workspace定义
+    - name: go-cache
   tasks:
     - name: pull-and-detect
       taskRef:
@@ -67,18 +67,95 @@ spec:
         - name: url
           value: "$(params.repo-url)"
 
-    - name: build-apps
+    - name: build-apps-1
       taskRef:
         name: build-apps
       workspaces:
         - name: source
           workspace: shared-workspace
-        # 移除了go-cache workspace绑定
+        - name: go-cache
+          workspace: go-cache
       params:
-        - name: apps-to-build
-          value: $(tasks.pull-and-detect.results.apps-to-build)
+        - name: app-to-build
+          value: $(tasks.pull-and-detect.results.app-1)
       runAfter:
         - pull-and-detect
+      when:
+        - input: $(tasks.pull-and-detect.results.app-1)
+          operator: notin
+          values: [""]
+
+    - name: build-apps-2
+      taskRef:
+        name: build-apps
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+        - name: go-cache
+          workspace: go-cache
+      params:
+        - name: app-to-build
+          value: $(tasks.pull-and-detect.results.app-2)
+      runAfter:
+        - pull-and-detect
+      when:
+        - input: $(tasks.pull-and-detect.results.app-2)
+          operator: notin
+          values: [""]
+
+    - name: build-apps-3
+      taskRef:
+        name: build-apps
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+        - name: go-cache
+          workspace: go-cache
+      params:
+        - name: app-to-build
+          value: $(tasks.pull-and-detect.results.app-3)
+      runAfter:
+        - pull-and-detect
+      when:
+        - input: $(tasks.pull-and-detect.results.app-3)
+          operator: notin
+          values: [""]
+
+    - name: build-apps-4
+      taskRef:
+        name: build-apps
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+        - name: go-cache
+          workspace: go-cache
+      params:
+        - name: app-to-build
+          value: $(tasks.pull-and-detect.results.app-4)
+      runAfter:
+        - pull-and-detect
+      when:
+        - input: $(tasks.pull-and-detect.results.app-4)
+          operator: notin
+          values: [""]
+
+    - name: build-apps-5
+      taskRef:
+        name: build-apps
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+        - name: go-cache
+          workspace: go-cache
+      params:
+        - name: app-to-build
+          value: $(tasks.pull-and-detect.results.app-5)
+      runAfter:
+        - pull-and-detect
+      when:
+        - input: $(tasks.pull-and-detect.results.app-5)
+          operator: notin
+          values: [""]
 
     - name: deploy-apps
       taskRef:
@@ -104,7 +181,11 @@ spec:
         - name: git-url
           value: "$(params.repo-url)"
       runAfter:
-        - build-apps
+        - build-apps-1
+        - build-apps-2
+        - build-apps-3
+        - build-apps-4
+        - build-apps-5
 
   finally:
     - name: dingtalk-notify

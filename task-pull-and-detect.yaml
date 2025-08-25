@@ -18,6 +18,16 @@ spec:
       description: The project name extracted from git url
     - name: apps-to-build
       description: Comma-separated list of apps that need to be built
+    - name: app-1
+      description: First app to build
+    - name: app-2
+      description: Second app to build
+    - name: app-3
+      description: Third app to build
+    - name: app-4
+      description: Fourth app to build
+    - name: app-5
+      description: Fifth app to build
   steps:
     - name: pull-code-and-detect-modules
       image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/alpine/git:v2.49.0
@@ -112,6 +122,11 @@ spec:
         if [ ! -s /tmp/changed-files.txt ]; then
           echo "No changed files detected, no modules will be built"
           echo -n "" > $(results.apps-to-build.path)
+          echo -n "" > $(results.app-1.path)
+          echo -n "" > $(results.app-2.path)
+          echo -n "" > $(results.app-3.path)
+          echo -n "" > $(results.app-4.path)
+          echo -n "" > $(results.app-5.path)
           exit 0
         fi
 
@@ -182,3 +197,19 @@ spec:
 
         echo -n "$MODULES" > $(results.apps-to-build.path)
         echo "Modules to build: $MODULES"
+        
+        # 将模块拆分为单独的结果
+        if [ -n "$MODULES" ]; then
+          IFS=',' read -ra MODULE_ARRAY <<< "$MODULES"
+          echo -n "${MODULE_ARRAY[0]:-}" > $(results.app-1.path)
+          echo -n "${MODULE_ARRAY[1]:-}" > $(results.app-2.path)
+          echo -n "${MODULE_ARRAY[2]:-}" > $(results.app-3.path)
+          echo -n "${MODULE_ARRAY[3]:-}" > $(results.app-4.path)
+          echo -n "${MODULE_ARRAY[4]:-}" > $(results.app-5.path)
+        else
+          echo -n "" > $(results.app-1.path)
+          echo -n "" > $(results.app-2.path)
+          echo -n "" > $(results.app-3.path)
+          echo -n "" > $(results.app-4.path)
+          echo -n "" > $(results.app-5.path)
+        fi
