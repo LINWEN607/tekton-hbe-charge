@@ -105,9 +105,8 @@ spec:
 
         # 检查是否存在HEAD~1提交
         if ! git rev-parse HEAD~1 >/dev/null 2>&1; then
-          echo "Warning: No previous commit found, no modules will be built"
-          # 创建一个空的更改文件列表
-          touch /tmp/changed-files.txt
+          echo "Error: No previous commit found"
+          exit 1
         else
           # Detect changed modules - 使用与Jenkinsfile完全一致的逻辑
           # 获取当前提交修改的所有文件
@@ -117,18 +116,6 @@ spec:
 
         echo "Changed files:"
         cat /tmp/changed-files.txt
-
-        # 如果没有更改的文件，则不构建任何模块
-        if [ ! -s /tmp/changed-files.txt ]; then
-          echo "No changed files detected, no modules will be built"
-          echo -n "" > $(results.apps-to-build.path)
-          echo -n "" > $(results.app-1.path)
-          echo -n "" > $(results.app-2.path)
-          echo -n "" > $(results.app-3.path)
-          echo -n "" > $(results.app-4.path)
-          echo -n "" > $(results.app-5.path)
-          exit 0
-        fi
 
         # 用Set存储被修改的模块，防止重复
         BACKEND=0
@@ -189,10 +176,10 @@ spec:
 
         echo "Modules string after trim: $MODULES"
 
-        # 如果没有检测到模块，则不构建任何模块
+        # 如果没有检测到模块，则抛出错误
         if [ -z "$MODULES" ]; then
-          echo "No modules detected for building"
-          MODULES=""
+          echo "Error: No modules detected for building, please check your commit content."
+          exit 1
         fi
 
         echo -n "$MODULES" > $(results.apps-to-build.path)
