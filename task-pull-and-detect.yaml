@@ -117,6 +117,12 @@ spec:
         echo "Changed files:"
         cat /tmp/changed-files.txt
 
+        # 检查是否有变更文件
+        if [ ! -s /tmp/changed-files.txt ]; then
+          echo "Error: No changed files detected, please check your commit content."
+          exit 1
+        fi
+
         # 用Set存储被修改的模块，防止重复
         BACKEND=0
         CSMS16=0
@@ -129,19 +135,19 @@ spec:
           echo "Processing file: $file"
           # 使用 [ ] 替代 [[ ]] 以确保与 sh 兼容
           # 使用双引号包裹变量以处理包含空格的文件名
-          if [ "${file}" != "${file#app/backend/}" ]; then
+          if [ "${file#app/backend/}" != "$file" ]; then
             echo "Matched backend module"
             BACKEND=1
-          elif [ "${file}" != "${file#app/csms1.6/}" ]; then
+          elif [ "${file#app/csms1.6/}" != "$file" ]; then
             echo "Matched csms1.6 module"
             CSMS16=1
-          elif [ "${file}" != "${file#app/csms2.0.1/}" ]; then
+          elif [ "${file#app/csms2.0.1/}" != "$file" ]; then
             echo "Matched csms2.0.1 module"
             CSMS201=1
-          elif [ "${file}" != "${file#app/frontend/}" ]; then
+          elif [ "${file#app/frontend/}" != "$file" ]; then
             echo "Matched frontend module"
             FRONTEND=1
-          elif [ "${file}" != "${file#app/jobs/}" ]; then
+          elif [ "${file#app/jobs/}" != "$file" ]; then
             echo "Matched jobs module"
             JOBS=1
           else
@@ -200,3 +206,6 @@ spec:
           echo -n "" > $(results.app-4.path)
           echo -n "" > $(results.app-5.path)
         fi
+        
+        # 确保脚本以成功状态退出
+        exit 0
